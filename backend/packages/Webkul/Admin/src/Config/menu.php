@@ -142,6 +142,17 @@ return [
     ],
 
     /**
+     * 11. Staff & Admin Logins (Dashboard Handlers).
+     */
+    [
+        'key'        => 'staff_users',
+        'name'       => 'Staff & Admin Logins',
+        'route'      => 'admin.settings.users.index',
+        'sort'       => 11,
+        'icon'       => 'icon-add-customer',
+    ],
+
+    /**
      * 12. Settings (Cleaned & Essential Only).
      */
     [
@@ -153,7 +164,7 @@ return [
         'icon-class' => 'settings-icon',
     ], [
         'key'        => 'settings.users',
-        'name'       => 'Admin Users & Staff',
+        'name'       => 'Staff & Admin Logins',
         'route'      => 'admin.settings.users.index',
         'sort'       => 1,
         'icon'       => '',

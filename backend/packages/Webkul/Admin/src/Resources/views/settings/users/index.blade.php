@@ -1,13 +1,18 @@
 <x-admin::layouts>
     <x-slot:title>
-        @lang('admin::app.settings.users.index.title')
+        Staff &amp; Admin Logins - VIZE Admin
     </x-slot>
 
     <v-users>
         <div class="flex items-center justify-between">
-            <p class="text-xl font-bold text-gray-800 dark:text-white">
-                @lang('admin::app.settings.users.index.title')
-            </p>
+            <div>
+                <p class="text-xl font-bold text-gray-800 dark:text-white">
+                    Staff &amp; Admin Logins
+                </p>
+                <p class="text-xs text-gray-500 mt-1">
+                    Manage team members who can log into the VIZE Admin Dashboard. Create staff accounts with their login ID and password.
+                </p>
+            </div>
 
             <div class="flex items-center gap-x-2.5">
                 <!-- Create Button -->
@@ -16,7 +21,7 @@
                         type="button"
                         class="primary-button"
                     >
-                        @lang('admin::app.settings.users.index.create.title')
+                        + Add New Staff / Admin (Login ID &amp; Password)
                     </button>
                 @endif
             </div>
@@ -34,9 +39,14 @@
             id="v-users-template"
         >
             <div class="flex items-center justify-between">
-                <p class="text-xl font-bold text-gray-800 dark:text-white">
-                    @lang('admin::app.settings.users.index.title')
-                </p>
+                <div>
+                    <p class="text-xl font-bold text-gray-800 dark:text-white">
+                        Staff &amp; Admin Logins
+                    </p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Manage team members who can log into the VIZE Admin Dashboard. Create staff accounts with their login ID and password.
+                    </p>
+                </div>
 
                 <div class="flex items-center gap-x-2.5">
                     @if (bouncer()->hasPermission('settings.users.create'))
@@ -45,7 +55,7 @@
                             class="primary-button"
                             @click="resetForm();$refs.userUpdateOrCreateModal.open()"
                         >
-                            @lang('admin::app.settings.users.index.create.title')
+                            + Add New Staff / Admin (Login ID &amp; Password)
                         </button>
                     @endif
                 </div>
@@ -225,14 +235,14 @@
                                 class="text-lg font-bold text-gray-800 dark:text-white"
                                 v-if="isUpdating"
                             >
-                                @lang('admin::app.settings.users.index.edit.title')
+                                Edit Staff / Admin Account (Login &amp; Password)
                             </p>
 
                             <p
                                 class="text-lg font-bold text-gray-800 dark:text-white"
                                 v-else
                             >
-                                @lang('admin::app.settings.users.index.create.title')
+                                + Add New Staff / Admin (Login ID &amp; Password)
                             </p>
 
                         </x-slot>
@@ -242,7 +252,7 @@
                             <!-- Name -->
                             <x-admin::form.control-group>
                                 <x-admin::form.control-group.label class="required">
-                                    @lang('admin::app.settings.users.index.create.name')
+                                    Full Name
                                 </x-admin::form.control-group.label>
 
                                 <x-admin::form.control-group.control
@@ -257,8 +267,8 @@
                                     name="name"
                                     rules="required"
                                     v-model="data.user.name"
-                                    :label="trans('admin::app.settings.users.index.create.name')"
-                                    :placeholder="trans('admin::app.settings.users.index.create.name')"
+                                    label="Full Name"
+                                    placeholder="e.g. Rahul Sharma"
                                 />
 
                                 <x-admin::form.control-group.error control-name="name" />
@@ -267,7 +277,7 @@
                             <!-- Email -->
                             <x-admin::form.control-group>
                                 <x-admin::form.control-group.label class="required">
-                                    @lang('admin::app.settings.users.index.create.email')
+                                    Login ID (Email Address)
                                 </x-admin::form.control-group.label>
 
                                 <x-admin::form.control-group.control
@@ -276,8 +286,8 @@
                                     name="email"
                                     rules="required|email"
                                     v-model="data.user.email"
-                                    :label="trans('admin::app.settings.users.index.create.email')"
-                                    placeholder="email@example.com"
+                                    label="Login ID (Email Address)"
+                                    placeholder="staff@vizeresin.com"
                                 />
 
                                 <x-admin::form.control-group.error control-name="email" />
@@ -287,7 +297,7 @@
                                 <!-- Password -->
                                 <x-admin::form.control-group class="mb-2.5 flex-1">
                                     <x-admin::form.control-group.label>
-                                        @lang('admin::app.settings.users.index.create.password')
+                                        Login Password (Min 6 characters)
                                     </x-admin::form.control-group.label>
 
                                     <x-admin::form.control-group.control
@@ -296,8 +306,8 @@
                                         name="password"
                                         rules="min:6"
                                         v-model="data.user.password"
-                                        :label="trans('admin::app.settings.users.index.create.password')"
-                                        :placeholder="trans('admin::app.settings.users.index.create.password')"
+                                        label="Login Password"
+                                        placeholder="Enter secure password"
                                         ref="password"
                                     />
 
@@ -307,7 +317,7 @@
                                 <!-- Confirm Password -->
                                 <x-admin::form.control-group class="flex-1">
                                     <x-admin::form.control-group.label>
-                                        @lang('admin::app.settings.users.index.create.confirm-password')
+                                        Confirm Login Password
                                     </x-admin::form.control-group.label>
 
                                     <x-admin::form.control-group.control
@@ -316,8 +326,8 @@
                                         name="password_confirmation"
                                         rules="confirmed:@password"
                                         v-model="data.user.password_confirmation"
-                                        :label="trans('admin::app.settings.users.index.create.password')"
-                                        :placeholder="trans('admin::app.settings.users.index.create.confirm-password')"
+                                        label="Confirm Login Password"
+                                        placeholder="Re-type password"
                                     />
 
                                     <x-admin::form.control-group.error control-name="password_confirmation" />
