@@ -4,12 +4,16 @@
     @endphp
 
     @foreach ($order->items->take(3) as $item)
+        @php
+            $itemImg = $item->product_image_url;
+        @endphp
         <div class="relative">
             <div class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded">
-                @if ($item->product?->images->count() > 0)
+                @if (!empty($itemImg))
                     <img 
-                        class="h-full w-full rounded" 
-                        src="{{ $item->product->base_image_url }}"
+                        class="h-full w-full rounded object-cover border border-gray-100 bg-white" 
+                        src="{{ $itemImg }}"
+                        alt="{{ $item->name }}"
                     >
 
                     <span class="absolute bottom-px rounded-full bg-darkPink px-1.5 text-xs font-bold leading-normal text-white ltr:left-px rtl:right-px">

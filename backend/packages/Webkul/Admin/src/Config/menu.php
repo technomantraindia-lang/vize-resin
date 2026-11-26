@@ -90,24 +90,35 @@ return [
     ],
 
     /**
-     * 9. Customers & Leads CRM Hub.
+     * 9. Orders.
+     */
+    [
+        'key'        => 'sales',
+        'name'       => 'Orders',
+        'route'      => 'admin.sales.orders.index',
+        'sort'       => 9,
+        'icon'       => 'icon-sales',
+    ],
+
+    /**
+     * 10. Customers & Leads CRM Hub.
      */
     [
         'key'        => 'customers',
         'name'       => 'Customers & Leads CRM',
         'route'      => 'admin.vize.customers.index',
-        'sort'       => 9,
+        'sort'       => 10,
         'icon'       => 'icon-customer-2',
     ],
 
     /**
-     * 10. Analytics & Reports.
+     * 11. Analytics & Reports.
      */
     [
         'key'        => 'reporting',
         'name'       => 'Analytics & Reports',
         'route'      => 'admin.reporting.sales.index',
-        'sort'       => 10,
+        'sort'       => 11,
         'icon'       => 'icon-report',
         'icon-class' => 'report-icon',
     ], [
@@ -131,13 +142,13 @@ return [
     ],
 
     /**
-     * 11. Settings (Cleaned & Essential Only).
+     * 12. Settings (Cleaned & Essential Only).
      */
     [
         'key'        => 'settings',
         'name'       => 'admin::app.components.layouts.sidebar.settings',
         'route'      => 'admin.settings.users.index',
-        'sort'       => 11,
+        'sort'       => 12,
         'icon'       => 'icon-settings',
         'icon-class' => 'settings-icon',
     ], [
@@ -179,13 +190,13 @@ return [
     ],
 
     /**
-     * 12. System Configuration.
+     * 13. System Configuration.
      */
     [
         'key'        => 'configuration',
         'name'       => 'admin::app.components.layouts.sidebar.configure',
         'route'      => 'admin.configuration.index',
-        'sort'       => 12,
+        'sort'       => 13,
         'icon'       => 'icon-configuration',
     ],
 ];

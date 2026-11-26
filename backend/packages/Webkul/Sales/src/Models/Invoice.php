@@ -117,6 +117,20 @@ class Invoice extends Model implements InvoiceContract
      */
     public function customer(): MorphTo
     {
+        if (empty($this->customer_type) && ! empty($this->customer_id)) {
+            $this->customer_type = \Webkul\Customer\Models\CustomerProxy::modelClass();
+        }
+
+        if (empty($this->customer_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Customer\Models\CustomerProxy::modelClass(),
+                __FUNCTION__,
+                'customer_type',
+                'customer_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 
@@ -125,6 +139,20 @@ class Invoice extends Model implements InvoiceContract
      */
     public function channel(): MorphTo
     {
+        if (empty($this->channel_type) && ! empty($this->channel_id)) {
+            $this->channel_type = \Webkul\Core\Models\ChannelProxy::modelClass();
+        }
+
+        if (empty($this->channel_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Core\Models\ChannelProxy::modelClass(),
+                __FUNCTION__,
+                'channel_type',
+                'channel_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 

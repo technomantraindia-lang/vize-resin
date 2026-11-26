@@ -51,6 +51,20 @@ class Shipment extends Model implements ShipmentContract
      */
     public function customer(): MorphTo
     {
+        if (empty($this->customer_type) && ! empty($this->customer_id)) {
+            $this->customer_type = \Webkul\Customer\Models\CustomerProxy::modelClass();
+        }
+
+        if (empty($this->customer_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Customer\Models\CustomerProxy::modelClass(),
+                __FUNCTION__,
+                'customer_type',
+                'customer_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 

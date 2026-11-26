@@ -1073,30 +1073,13 @@ export default function CheckoutPage() {
                     </div>
                   </label>
 
-                  {/* Option 3: COD / Pay on Dispatch */}
-                  <label
-                    className={`vize-checkout-pay-card ${paymentMethod === 'cod' ? 'selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cod"
-                      checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
-                      className="vize-checkout-pay-radio"
-                    />
-                    <div className="vize-checkout-pay-body">
-                      <div className="vize-checkout-pay-title-row">
-                        <span className="vize-checkout-pay-title">
-                          <CreditCard size={18} style={{ color: '#8C4830' }} />
-                          <span>Pay on Dispatch / Verified Commercial Trade Credit</span>
-                        </span>
-                      </div>
-                      <p className="vize-checkout-pay-desc">
-                        For verified contractors & applicators. A dedicated polymer specialist will call within 30 mins.
-                      </p>
-                    </div>
-                  </label>
+                  {/* Prepaid Policy Notice */}
+                  <div style={{ marginTop: '0.75rem', padding: '10px 14px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ShieldCheck size={18} style={{ color: '#0F766E', flexShrink: 0 }} />
+                    <span style={{ fontSize: '0.76rem', color: '#475569', lineHeight: 1.4 }}>
+                      <strong>100% Prepaid Dispatch Policy:</strong> All VIZE chemical compounds &amp; resins are manufactured &amp; batch-tested to order. We do not offer COD. All shipments are insured and dispatched directly from Ahmedabad Central Plant.
+                    </span>
+                  </div>
                 </div>
               </div>
 

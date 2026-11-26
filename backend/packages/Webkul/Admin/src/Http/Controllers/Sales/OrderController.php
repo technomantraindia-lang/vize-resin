@@ -219,6 +219,97 @@ class OrderController extends Controller
     }
 
     /**
+     * Update order stage / status and reflect in customer portal.
+     *
+     * @param  int  $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function updateStatus(int $id)
+    {
+        $this->validate(request(), [
+            'status' => 'required|string',
+        ]);
+
+        $status = strtolower(request('status'));
+        $carrier = trim(request('carrier_title') ?? '');
+        $trackingNumber = trim(request('track_number') ?? '');
+        $comment = trim(request('comment') ?? '');
+
+        $order = $this->orderRepository->findOrFail($id);
+
+        $updateData = [
+            'status'     => $status,
+            'updated_at' => now(),
+        ];
+
+        if (! empty($carrier)) {
+            $updateData['shipping_title'] = $carrier;
+        }
+
+        DB::table('orders')->where('id', $id)->update($updateData);
+
+        // Update or create shipments tracking entry
+        if (! empty($trackingNumber) && \Illuminate\Support\Facades\Schema::hasTable('shipments')) {
+            $shipment = DB::table('shipments')->where('order_id', $id)->first();
+            if ($shipment) {
+                DB::table('shipments')->where('id', $shipment->id)->update([
+                    'track_number'  => $trackingNumber,
+                    'carrier_title' => $carrier ?: ($shipment->carrier_title ?? 'Delhivery Surface Express'),
+                    'status'        => in_array($status, ['completed', 'delivered']) ? 'completed' : 'processing',
+                    'updated_at'    => now(),
+                ]);
+            } else {
+                DB::table('shipments')->insert([
+                    'status'                => in_array($status, ['completed', 'delivered']) ? 'completed' : 'processing',
+                    'total_qty'             => $order->total_qty_ordered ?? 1,
+                    'total_weight'          => 15.0 * max(1, (int) ($order->total_qty_ordered ?? 1)),
+                    'carrier_code'          => 'delhivery',
+                    'carrier_title'         => $carrier ?: 'Delhivery Surface Express',
+                    'track_number'          => $trackingNumber,
+                    'customer_id'           => $order->customer_id ?? null,
+                    'customer_type'         => $order->customer_id ? \Webkul\Customer\Models\CustomerProxy::modelClass() : null,
+                    'order_id'              => $order->id,
+                    'inventory_source_id'   => 1,
+                    'inventory_source_name' => 'VIZERESIN Central Chemical Hub (Ahmedabad)',
+                    'created_at'            => now(),
+                    'updated_at'            => now(),
+                ]);
+            }
+        }
+
+        // Add history comment
+        $stageLabels = [
+            'pending'    => 'Order Placed (Pending)',
+            'processing' => 'Order Confirmed & Processing (Step 1)',
+            'packed'     => 'Lab Formulated & Packed (Step 2)',
+            'shipped'    => 'Dispatched & In Transit (Step 3)',
+            'completed'  => 'Delivered & Complete (Step 4)',
+            'delivered'  => 'Delivered (Step 4)',
+            'canceled'   => 'Order Canceled',
+            'closed'     => 'Order Closed',
+        ];
+        $stageName = $stageLabels[$status] ?? ucfirst($status);
+
+        $logComment = "Order fulfillment stage updated to [{$stageName}] by Administrator.";
+        if (! empty($trackingNumber)) {
+            $logComment .= " AWB / Tracking: {$trackingNumber} ({$carrier}).";
+        }
+        if (! empty($comment)) {
+            $logComment .= " Note: {$comment}";
+        }
+
+        $this->orderCommentRepository->create([
+            'order_id'          => $id,
+            'comment'           => $logComment,
+            'customer_notified' => 1,
+        ]);
+
+        session()->flash('success', "Order stage successfully changed to '{$stageName}' and synced with Customer Account.");
+
+        return redirect()->route('admin.sales.orders.view', $id);
+    }
+
+    /**
      * Result of search product.
      *
      * @return JsonResponse

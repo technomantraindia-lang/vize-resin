@@ -79,6 +79,18 @@ class OrderDataGrid extends DataGrid
                     'value' => Order::STATUS_PROCESSING,
                 ],
                 [
+                    'label' => 'Lab Formulated & Packed',
+                    'value' => 'packed',
+                ],
+                [
+                    'label' => 'In Transit (Dispatched)',
+                    'value' => 'shipped',
+                ],
+                [
+                    'label' => 'Delivered',
+                    'value' => 'delivered',
+                ],
+                [
                     'label' => trans('admin::app.sales.orders.index.datagrid.completed'),
                     'value' => Order::STATUS_COMPLETED,
                 ],
@@ -109,6 +121,13 @@ class OrderDataGrid extends DataGrid
                     case Order::STATUS_PROCESSING:
                         return '<p class="label-processing">'.trans('admin::app.sales.orders.index.datagrid.processing').'</p>';
 
+                    case 'packed':
+                        return '<p class="label-processing" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">Packed</p>';
+
+                    case 'shipped':
+                        return '<p class="label-processing" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">In Transit</p>';
+
+                    case 'delivered':
                     case Order::STATUS_COMPLETED:
                         return '<p class="label-active">'.trans('admin::app.sales.orders.index.datagrid.completed').'</p>';
 
@@ -126,6 +145,9 @@ class OrderDataGrid extends DataGrid
 
                     case Order::STATUS_FRAUD:
                         return '<p class="label-canceled">'.trans('admin::app.sales.orders.index.datagrid.fraud').'</p>';
+
+                    default:
+                        return '<p class="label-processing">'.ucfirst(str_replace('_', ' ', $row->status ?? '')).'</p>';
                 }
             },
         ]);

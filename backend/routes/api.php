@@ -1586,15 +1586,30 @@ Route::prefix('vize')->group(function () {
                 ->get();
 
             $formatted = $orders->map(function ($order) {
-                // Determine stepper step
+                // Check if there is a shipment
+                $shipment = DB::table('shipments')->where('order_id', $order->id)->first();
+                $trackNumber = $shipment ? $shipment->track_number : null;
+
+                // Determine stepper step & display status
                 $statusLower = strtolower($order->status ?? 'processing');
                 $step = 1;
+                $displayStatus = 'Order Confirmed';
+
                 if (in_array($statusLower, ['completed', 'delivered'])) {
                     $step = 4;
-                } elseif (in_array($statusLower, ['shipped', 'in transit', 'in_transit'])) {
+                    $displayStatus = 'Delivered';
+                } elseif (in_array($statusLower, ['shipped', 'in transit', 'in_transit', 'dispatched'])) {
                     $step = 3;
-                } elseif (in_array($statusLower, ['packed', 'formulated', 'lab_formulated'])) {
+                    $displayStatus = 'In Transit';
+                } elseif (in_array($statusLower, ['packed', 'formulated', 'lab_formulated', 'packaging'])) {
                     $step = 2;
+                    $displayStatus = 'Lab Formulated & Packed';
+                } elseif (in_array($statusLower, ['canceled', 'cancelled'])) {
+                    $step = 0;
+                    $displayStatus = 'Canceled';
+                } else {
+                    $step = 1;
+                    $displayStatus = 'Order Confirmed';
                 }
 
                 // Shipping address
@@ -1635,10 +1650,12 @@ Route::prefix('vize')->group(function () {
                     'id'                => $order->increment_id ?: ('VZ-' . $order->id),
                     'db_id'             => $order->id,
                     'date'              => $createdAt->format('d M Y'),
-                    'status'            => ucfirst($order->status ?? 'Processing'),
+                    'status'            => $displayStatus,
+                    'rawStatus'         => $statusLower,
                     'statusStep'        => $step,
                     'estimatedDelivery' => $createdAt->copy()->addDays(4)->format('d M Y'),
-                    'carrier'           => $order->shipping_title ?: 'BlueDart Express / V-Trans Surface Cargo',
+                    'carrier'           => $order->shipping_title ?: ($shipment->carrier_title ?? 'Delhivery Surface Express'),
+                    'delhiveryAwb'      => $trackNumber,
                     'total'             => '₹' . number_format((float) $order->grand_total, 0),
                     'itemCount'         => (int) ($order->total_item_count ?: count($items)),
                     'items'             => $items,
@@ -1658,6 +1675,90 @@ Route::prefix('vize')->group(function () {
                 'count'   => count($formatted),
                 'data'    => $formatted,
             ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    });
+
+    // 21c. Admin/Staff API: Update Order Fulfillment Stage
+    Route::post('/orders/{id}/status', function ($id, Request $request) {
+        try {
+            $status = strtolower($request->input('status', 'processing'));
+        $carrier = trim($request->input('carrier_title', ''));
+        $trackingNumber = trim($request->input('track_number', ''));
+        $comment = trim($request->input('comment', ''));
+
+        $order = DB::table('orders')->where('id', $id)->first();
+        if (!$order) {
+            return response()->json(['success' => false, 'message' => 'Order not found.'], 404);
+        }
+
+        $update = [
+            'status'     => $status,
+            'updated_at' => now(),
+        ];
+        if (!empty($carrier)) {
+            $update['shipping_title'] = $carrier;
+        }
+
+        DB::table('orders')->where('id', $id)->update($update);
+
+        if (!empty($trackingNumber) && Schema::hasTable('shipments')) {
+            $existing = DB::table('shipments')->where('order_id', $id)->first();
+            if ($existing) {
+                DB::table('shipments')->where('id', $existing->id)->update([
+                    'track_number'  => $trackingNumber,
+                    'carrier_title' => $carrier ?: $existing->carrier_title,
+                    'status'        => in_array($status, ['completed', 'delivered']) ? 'completed' : 'processing',
+                    'updated_at'    => now(),
+                ]);
+            } else {
+                DB::table('shipments')->insert([
+                    'status'                => in_array($status, ['completed', 'delivered']) ? 'completed' : 'processing',
+                    'total_qty'             => $order->total_qty_ordered ?? 1,
+                    'total_weight'          => 15.0 * max(1, (int)($order->total_qty_ordered ?? 1)),
+                    'carrier_code'          => 'delhivery',
+                    'carrier_title'         => $carrier ?: 'Delhivery Surface Express',
+                    'track_number'          => $trackingNumber,
+                    'customer_id'           => $order->customer_id ?? null,
+                    'customer_type'         => $order->customer_id ? 'Webkul\\Customer\\Models\\Customer' : null,
+                    'order_id'              => $order->id,
+                    'inventory_source_id'   => 1,
+                    'inventory_source_name' => 'VIZERESIN Central Chemical Hub (Ahmedabad)',
+                    'created_at'            => now(),
+                    'updated_at'            => now(),
+                ]);
+            }
+        }
+
+        if (Schema::hasTable('order_comments')) {
+            $stageNames = [
+                'processing' => 'Order Confirmed (Step 1)',
+                'packed'     => 'Lab Formulated & Packed (Step 2)',
+                'shipped'    => 'In Transit (Step 3)',
+                'completed'  => 'Delivered (Step 4)',
+                'delivered'  => 'Delivered (Step 4)',
+                'canceled'   => 'Canceled',
+            ];
+            $stName = $stageNames[$status] ?? ucfirst($status);
+            $msg = "Order stage updated to [{$stName}].";
+            if (!empty($trackingNumber)) $msg .= " AWB: {$trackingNumber} ({$carrier}).";
+            if (!empty($comment)) $msg .= " Note: {$comment}";
+
+            DB::table('order_comments')->insert([
+                'order_id'          => $id,
+                'comment'           => $msg,
+                'customer_notified' => 1,
+                'created_at'        => now(),
+                'updated_at'        => now(),
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order stage updated successfully and synchronized with customer portal.',
+            'status'  => $status,
+        ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
@@ -1802,6 +1903,7 @@ Route::prefix('vize')->group(function () {
                 'channel_name'       => 'Default',
                 'is_guest'           => $customer ? 0 : 1,
                 'customer_id'        => $customer ? $customer->id : null,
+                'customer_type'      => $customer ? 'Webkul\Customer\Models\Customer' : null,
                 'customer_email'     => $customer ? $customer->email : ($customerEmail ?: 'customer@vizeresin.com'),
                 'customer_first_name'=> $firstName,
                 'customer_last_name' => $lastName,
@@ -1822,6 +1924,7 @@ Route::prefix('vize')->group(function () {
                 'shipping_amount'    => $shipping,
                 'base_shipping_amount'=> $shipping,
                 'channel_id'         => 1,
+                'channel_type'       => 'Webkul\Core\Models\Channel',
                 'created_at'         => now(),
                 'updated_at'         => now(),
             ]);
@@ -1835,17 +1938,18 @@ Route::prefix('vize')->group(function () {
                 $itemName = $item['name'] ?? 'Vize Resin Polymer Formulation';
 
                 DB::table('order_items')->insert([
-                    'order_id'    => $orderId,
-                    'product_id'  => $productId,
-                    'name'        => $itemName,
-                    'qty_ordered' => $itemQty,
-                    'price'       => $itemPrice,
-                    'total'       => $itemTotal,
-                    'base_price'  => $itemPrice,
-                    'base_total'  => $itemTotal,
-                    'type'        => 'simple',
-                    'created_at'  => now(),
-                    'updated_at'  => now(),
+                    'order_id'     => $orderId,
+                    'product_id'   => $productId,
+                    'product_type' => 'Webkul\Product\Models\Product',
+                    'name'         => $itemName,
+                    'qty_ordered'  => $itemQty,
+                    'price'        => $itemPrice,
+                    'total'        => $itemTotal,
+                    'base_price'   => $itemPrice,
+                    'base_total'   => $itemTotal,
+                    'type'         => 'simple',
+                    'created_at'   => now(),
+                    'updated_at'   => now(),
                 ]);
             }
 

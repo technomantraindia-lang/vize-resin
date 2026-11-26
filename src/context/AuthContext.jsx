@@ -488,6 +488,21 @@ export function AuthProvider({ children }) {
   };
 
   // Fetch real saved addresses & orders from backend database if user is connected to a DB customer
+  const refreshCustomerOrders = async () => {
+    if (!user || user.isDemo) return;
+    const custId = user.db_id || (typeof user.id === 'number' || !isNaN(Number(user.id)) ? Number(user.id) : null);
+    if (!custId) return;
+
+    try {
+      const ordersRes = await fetchFromApi(`/api/vize/customers/${custId}/orders`);
+      if (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) {
+        setOrders(ordersRes.data);
+      }
+    } catch (e) {
+      // Fallback to local storage if offline
+    }
+  };
+
   useEffect(() => {
     async function loadBackendCustomerData() {
       if (!user || user.isDemo) return;
@@ -513,6 +528,13 @@ export function AuthProvider({ children }) {
 
     loadBackendCustomerData();
   }, [user]);
+
+  // Refresh orders when opening modal or viewing orders tab
+  useEffect(() => {
+    if (isAccountModalOpen && activeTab === 'orders') {
+      refreshCustomerOrders();
+    }
+  }, [isAccountModalOpen, activeTab]);
 
   // Address helper to add a newly entered checkout address
   const addSavedAddress = (newAddress) => {
@@ -575,6 +597,7 @@ export function AuthProvider({ children }) {
         setSavedAddresses,
         addSavedAddress,
         addOrder,
+        refreshCustomerOrders,
       }}
     >
       {children}

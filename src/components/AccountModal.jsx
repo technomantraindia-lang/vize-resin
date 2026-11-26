@@ -29,7 +29,8 @@ import {
   GraduationCap,
   Palette,
   MoreHorizontal,
-  Info
+  Info,
+  RotateCw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -100,7 +101,8 @@ export default function AccountModal() {
     signup,
     logout,
     updateProfile,
-    addSavedAddress
+    addSavedAddress,
+    refreshCustomerOrders
   } = useAuth();
 
   // Form states
@@ -121,6 +123,29 @@ export default function AccountModal() {
   const [actionError, setActionError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [isSyncingOrders, setIsSyncingOrders] = useState(false);
+
+  // Auto-sync selected order with updated orders state
+  useEffect(() => {
+    if (selectedOrder && orders && orders.length > 0) {
+      const updated = orders.find(
+        (o) => o.id === selectedOrder.id || (o.db_id && o.db_id === selectedOrder.db_id)
+      );
+      if (updated && (updated.status !== selectedOrder.status || updated.statusStep !== selectedOrder.statusStep)) {
+        setSelectedOrder(updated);
+      }
+    }
+  }, [orders, selectedOrder]);
+
+  const handleManualSync = async () => {
+    if (!refreshCustomerOrders || isSyncingOrders) return;
+    setIsSyncingOrders(true);
+    try {
+      await refreshCustomerOrders();
+    } finally {
+      setTimeout(() => setIsSyncingOrders(false), 500);
+    }
+  };
 
   // Add Address State
   const [showAddAddressModal, setShowAddAddressModal] = useState(false);
@@ -676,6 +701,40 @@ export default function AccountModal() {
                   {/* Tab 2: Orders & Tracking */}
                   {activeTab === 'orders' && (
                     <div className="vize-account-tab-content">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid #ECE7DE' }}>
+                        <div>
+                          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1B2A27' }}>
+                            My Orders &amp; Dispatch Tracking
+                          </h4>
+                          <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#6A7875' }}>
+                            Real-time order stage updates directly from VIZE Chemical Fulfillment Hub
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleManualSync}
+                          disabled={isSyncingOrders}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: isSyncingOrders ? '#E2E8F0' : '#F0FDF4',
+                            border: '1px solid #BBF7D0',
+                            color: '#166534',
+                            padding: '5px 12px',
+                            borderRadius: '8px',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: isSyncingOrders ? 'wait' : 'pointer',
+                            transition: 'all 0.2s ease'
+                          }}
+                          title="Refresh live status from dispatch server"
+                        >
+                          <RotateCw size={13} style={{ animation: isSyncingOrders ? 'spin 1s linear infinite' : 'none' }} />
+                          <span>{isSyncingOrders ? 'Syncing...' : 'Sync Status'}</span>
+                        </button>
+                      </div>
+
                       {selectedOrder ? (
                         /* Order Detail View */
                         <div className="vize-account-order-detail">
@@ -693,30 +752,36 @@ export default function AccountModal() {
                                 <span className="order-number">Order #{selectedOrder.id}</span>
                                 <p className="order-date">Placed on {selectedOrder.date}</p>
                               </div>
-                              <span className={`order-status-badge ${selectedOrder.status.toLowerCase().replace(' ', '-')}`}>
+                              <span className={`order-status-badge ${selectedOrder.status.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
                                 {selectedOrder.status}
                               </span>
                             </div>
 
                             {/* Tracking Progress Bar */}
-                            <div className="vize-tracking-stepper">
-                              {[
-                                { step: 1, label: 'Order Confirmed' },
-                                { step: 2, label: 'Lab Formulated & Packed' },
-                                { step: 3, label: 'In Transit' },
-                                { step: 4, label: 'Delivered' }
-                              ].map((s) => (
-                                <div
-                                  key={s.step}
-                                  className={`tracking-step ${selectedOrder.statusStep >= s.step ? 'completed' : ''} ${selectedOrder.statusStep === s.step ? 'current' : ''}`}
-                                >
-                                  <div className="step-circle">
-                                    {selectedOrder.statusStep >= s.step ? <CheckCircle2 size={14} /> : s.step}
+                            {selectedOrder.statusStep === 0 ? (
+                              <div style={{ padding: '0.75rem 1rem', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#991B1B', fontSize: '0.85rem', fontWeight: 600, marginBottom: '1rem' }}>
+                                ✕ This order has been canceled.
+                              </div>
+                            ) : (
+                              <div className="vize-tracking-stepper">
+                                {[
+                                  { step: 1, label: 'Order Confirmed' },
+                                  { step: 2, label: 'Lab Formulated & Packed' },
+                                  { step: 3, label: 'In Transit' },
+                                  { step: 4, label: 'Delivered' }
+                                ].map((s) => (
+                                  <div
+                                    key={s.step}
+                                    className={`tracking-step ${selectedOrder.statusStep >= s.step ? 'completed' : ''} ${selectedOrder.statusStep === s.step ? 'current' : ''}`}
+                                  >
+                                    <div className="step-circle">
+                                      {selectedOrder.statusStep >= s.step ? <CheckCircle2 size={14} /> : s.step}
+                                    </div>
+                                    <span className="step-label">{s.label}</span>
                                   </div>
-                                  <span className="step-label">{s.label}</span>
-                                </div>
-                              ))}
-                            </div>
+                                ))}
+                              </div>
+                            )}
 
                             <div className="order-carrier-info">
                               <Truck size={16} />

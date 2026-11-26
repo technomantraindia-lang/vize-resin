@@ -136,10 +136,14 @@
 
                                         <div class="flex justify-between gap-2.5 py-4">
                                             <div class="flex gap-2.5">
-                                                @if ($item->product?->base_image_url)
+                                                @php
+                                                    $itemImg = $item->product_image_url;
+                                                @endphp
+                                                @if (!empty($itemImg))
                                                     <img
-                                                        class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded"
-                                                        src="{{ $item->product?->base_image_url }}"
+                                                        class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded object-cover border border-gray-100 bg-white"
+                                                        src="{{ $itemImg }}"
+                                                        alt="{{ $item->name }}"
                                                     >
                                                 @else
                                                     <div class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded border border-dashed border-gray-300 dark:border-gray-800 dark:mix-blend-exclusion dark:invert">

@@ -53,7 +53,7 @@
             @if (
                 $order->canInvoice()
                 && bouncer()->hasPermission('sales.invoices.create')
-                && $order->payment->method !== 'paypal_standard'
+                && ($order->payment?->method ?? '') !== 'paypal_standard'
             )
                 @include('admin::sales.invoices.create')
             @endif
@@ -131,6 +131,203 @@
             </div>
         @endif
 
+        @php
+            $currentStatus = strtolower($order->status ?? 'processing');
+            $activeStep = 1;
+            if (in_array($currentStatus, ['completed', 'delivered'])) {
+                $activeStep = 4;
+            } elseif (in_array($currentStatus, ['shipped', 'in_transit'])) {
+                $activeStep = 3;
+            } elseif (in_array($currentStatus, ['packed', 'formulated'])) {
+                $activeStep = 2;
+            } elseif (in_array($currentStatus, ['canceled', 'cancelled'])) {
+                $activeStep = 0;
+            }
+
+            $activeShipment = \Illuminate\Support\Facades\DB::table('shipments')->where('order_id', $order->id)->first();
+            $currentAwb = $activeShipment ? $activeShipment->track_number : '';
+            $currentCarrier = $order->shipping_title ?: ($activeShipment->carrier_title ?? 'Delhivery Surface Express');
+        @endphp
+
+        <!-- Fulfillment Stage & Live Customer Tracking Manager -->
+        <div class="mt-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-4 dark:border-gray-800 max-sm:flex-col max-sm:items-start max-sm:gap-2">
+                <div class="flex items-center gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">Order Fulfillment Stage & Customer Live Tracking</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Updating this stage immediately reflects on the customer's portal with live tracking.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-medium text-gray-500">Live Stage:</span>
+                    @if ($currentStatus === 'completed' || $currentStatus === 'delivered')
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Step 4: Delivered
+                        </span>
+                    @elseif ($currentStatus === 'shipped' || $currentStatus === 'in_transit')
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 border border-sky-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span> Step 3: In Transit (Dispatched)
+                        </span>
+                    @elseif ($currentStatus === 'packed' || $currentStatus === 'formulated')
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 border border-amber-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Step 2: Lab Formulated & Packed
+                        </span>
+                    @elseif ($currentStatus === 'canceled' || $currentStatus === 'cancelled')
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 border border-rose-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Canceled
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 border border-indigo-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span> Step 1: Order Confirmed
+                        </span>
+                    @endif
+                </div>
+            </div>
+
+            <!-- Customer Stepper Preview -->
+            <div class="py-4">
+                <div class="grid grid-cols-4 gap-2 text-center max-sm:grid-cols-2 max-sm:gap-3">
+                    @php
+                        $steps = [
+                            ['num' => 1, 'name' => 'Order Confirmed', 'code' => 'processing', 'desc' => 'Payment received & queued'],
+                            ['num' => 2, 'name' => 'Lab Formulated & Packed', 'code' => 'packed', 'desc' => 'Compound mixed & batch sealed'],
+                            ['num' => 3, 'name' => 'In Transit (Dispatched)', 'code' => 'shipped', 'desc' => 'Handed over to carrier'],
+                            ['num' => 4, 'name' => 'Delivered', 'code' => 'completed', 'desc' => 'Package handed to client'],
+                        ];
+                    @endphp
+
+                    @foreach ($steps as $st)
+                        @php
+                            $isDone = ($activeStep >= $st['num'] && $currentStatus !== 'canceled');
+                            $isCurrent = ($activeStep === $st['num'] && $currentStatus !== 'canceled');
+                        @endphp
+                        <div class="rounded-lg border p-3 text-left transition-all {{ $isCurrent ? 'border-blue-500 bg-blue-50/50 shadow-sm dark:bg-blue-950/20' : ($isDone ? 'border-emerald-300 bg-emerald-50/30' : 'border-gray-200 bg-gray-50/50 opacity-70') }}">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold {{ $isCurrent ? 'bg-blue-600 text-white' : ($isDone ? 'bg-emerald-600 text-white' : 'bg-gray-300 text-gray-700') }}">
+                                    @if ($isDone)
+                                        ✓
+                                    @else
+                                        {{ $st['num'] }}
+                                    @endif
+                                </span>
+                                @if ($isCurrent)
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Active</span>
+                                @endif
+                            </div>
+                            <p class="text-xs font-semibold text-gray-900 dark:text-white">{{ $st['name'] }}</p>
+                            <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{{ $st['desc'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Stage Modifier Form -->
+            <form
+                method="POST"
+                action="{{ route('admin.sales.orders.update_status', $order->id) }}"
+                class="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-800/40"
+            >
+                @csrf
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5">
+                            New Fulfillment Stage <span class="text-rose-500">*</span>
+                        </label>
+                        <select
+                            name="status"
+                            required
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                        >
+                            <option value="processing" {{ $currentStatus === 'processing' || $currentStatus === 'pending' ? 'selected' : '' }}>
+                                Step 1: Order Confirmed (Processing)
+                            </option>
+                            <option value="packed" {{ $currentStatus === 'packed' || $currentStatus === 'formulated' ? 'selected' : '' }}>
+                                Step 2: Lab Formulated & Packed
+                            </option>
+                            <option value="shipped" {{ $currentStatus === 'shipped' || $currentStatus === 'in_transit' ? 'selected' : '' }}>
+                                Step 3: In Transit (Dispatched)
+                            </option>
+                            <option value="completed" {{ $currentStatus === 'completed' || $currentStatus === 'delivered' ? 'selected' : '' }}>
+                                Step 4: Delivered (Completed)
+                            </option>
+                            <option value="canceled" {{ $currentStatus === 'canceled' || $currentStatus === 'cancelled' ? 'selected' : '' }}>
+                                ✕ Canceled (Void Order)
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5">
+                            Carrier / Logistics Partner
+                        </label>
+                        <input
+                            type="text"
+                            name="carrier_title"
+                            value="{{ $currentCarrier }}"
+                            placeholder="e.g. Delhivery Surface Express"
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5">
+                            AWB / Tracking Number
+                        </label>
+                        <input
+                            type="text"
+                            name="track_number"
+                            value="{{ $currentAwb }}"
+                            placeholder="e.g. DLHV89234123"
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                        />
+                    </div>
+
+                    <div class="flex items-end">
+                        <button
+                            type="submit"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all cursor-pointer"
+                        >
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            Update Stage & Sync
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between border-t border-gray-200/80 pt-3 dark:border-gray-700/80 max-sm:flex-col max-sm:items-start max-sm:gap-2">
+                    <div class="flex flex-1 items-center gap-2 mr-4 max-sm:w-full">
+                        <label class="text-xs text-gray-500 whitespace-nowrap">Internal Note / Customer Update:</label>
+                        <input
+                            type="text"
+                            name="comment"
+                            placeholder="e.g. Packaged at Ahmedabad plant. Scheduled for surface delivery by Friday."
+                            class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                        />
+                    </div>
+
+                    @if (!empty($currentAwb))
+                        <div class="flex items-center gap-2">
+                            <a
+                                href="https://www.delhivery.com/track/package/{{ $currentAwb }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+                            >
+                                Track on Delhivery ↗
+                            </a>
+                        </div>
+                    @endif
+                </div>
+            </form>
+        </div>
+
         <!-- Order details -->
         <div class="mt-3.5 flex gap-2.5 max-xl:flex-wrap">
             <!-- Left Component -->
@@ -157,10 +354,15 @@
 
                             <div class="flex justify-between gap-2.5 border-b border-slate-300 px-4 py-6 dark:border-gray-800">
                                 <div class="flex gap-2.5">
-                                    @if($item?->product?->base_image_url)
+                                    @php
+                                        $itemImg = $item->product_image_url;
+                                    @endphp
+
+                                    @if(!empty($itemImg))
                                         <img
-                                            class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded"
-                                            src="{{ $item?->product->base_image_url }}"
+                                            class="relative h-[65px] max-h-[65px] w-[65px] max-w-[65px] rounded object-cover border border-gray-200 bg-white dark:border-gray-700 shadow-sm"
+                                            src="{{ $itemImg }}"
+                                            alt="{{ $item->name }}"
                                         >
                                     @else
                                         <div class="relative h-[60px] max-h-[60px] w-full max-w-[60px] rounded border border-dashed border-gray-300 dark:border-gray-800 dark:mix-blend-exclusion dark:invert">
@@ -734,7 +936,7 @@
                         <div>
                             <!-- Payment method -->
                             <p class="font-semibold text-gray-800 dark:text-white">
-                                {{ core()->getConfigData('sales.payment_methods.' . $order->payment->method . '.title') }}
+                                {{ $order->payment ? (core()->getConfigData('sales.payment_methods.' . $order->payment->method . '.title') ?? ($order->payment->method_title ?? $order->payment->method)) : '100% Prepaid Online (UPI / Cards / NetBanking)' }}
                             </p>
 
                             <p class="text-gray-600 dark:text-gray-300">
@@ -753,7 +955,7 @@
                                 @lang('admin::app.sales.orders.view.currency')
                             </p>
 
-                            @php $additionalDetails = \Webkul\Payment\Payment::getAdditionalDetails($order->payment->method); @endphp
+                            @php $additionalDetails = ($order->payment && $order->payment->method) ? \Webkul\Payment\Payment::getAdditionalDetails($order->payment->method) : []; @endphp
 
                             <!-- Additional details -->
                             @if (! empty($additionalDetails))

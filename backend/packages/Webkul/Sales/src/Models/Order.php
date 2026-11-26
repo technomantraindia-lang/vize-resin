@@ -47,6 +47,21 @@ class Order extends Model implements OrderContract
     public const STATUS_PROCESSING = 'processing';
 
     /**
+     * Lab Formulated & Packed state.
+     */
+    public const STATUS_PACKED = 'packed';
+
+    /**
+     * Shipped / In Transit state.
+     */
+    public const STATUS_SHIPPED = 'shipped';
+
+    /**
+     * Delivered state.
+     */
+    public const STATUS_DELIVERED = 'delivered';
+
+    /**
      * Completed state.
      */
     public const STATUS_COMPLETED = 'completed';
@@ -92,6 +107,9 @@ class Order extends Model implements OrderContract
         self::STATUS_PENDING => 'Pending',
         self::STATUS_PENDING_PAYMENT => 'Pending Payment',
         self::STATUS_PROCESSING => 'Processing',
+        self::STATUS_PACKED => 'Lab Formulated & Packed',
+        self::STATUS_SHIPPED => 'In Transit (Dispatched)',
+        self::STATUS_DELIVERED => 'Delivered',
         self::STATUS_COMPLETED => 'Completed',
         self::STATUS_CANCELED => 'Canceled',
         self::STATUS_CLOSED => 'Closed',
@@ -111,7 +129,7 @@ class Order extends Model implements OrderContract
      */
     public function getStatusLabelAttribute()
     {
-        return $this->statusLabel[$this->status];
+        return $this->statusLabel[$this->status] ?? ucfirst(str_replace('_', ' ', $this->status ?? ''));
     }
 
     /**
@@ -216,6 +234,20 @@ class Order extends Model implements OrderContract
      */
     public function customer(): MorphTo
     {
+        if (empty($this->customer_type) && ! empty($this->customer_id)) {
+            $this->customer_type = \Webkul\Customer\Models\CustomerProxy::modelClass();
+        }
+
+        if (empty($this->customer_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Customer\Models\CustomerProxy::modelClass(),
+                __FUNCTION__,
+                'customer_type',
+                'customer_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 
@@ -276,6 +308,20 @@ class Order extends Model implements OrderContract
      */
     public function channel()
     {
+        if (empty($this->channel_type) && ! empty($this->channel_id)) {
+            $this->channel_type = \Webkul\Core\Models\ChannelProxy::modelClass();
+        }
+
+        if (empty($this->channel_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Core\Models\ChannelProxy::modelClass(),
+                __FUNCTION__,
+                'channel_type',
+                'channel_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 

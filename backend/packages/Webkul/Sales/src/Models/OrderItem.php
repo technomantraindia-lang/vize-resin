@@ -56,7 +56,10 @@ class OrderItem extends Model implements OrderItemContract
             return $this->typeInstance;
         }
 
-        $this->typeInstance = app(config('product_types.'.$this->type.'.class'));
+        $type = $this->type ?: 'simple';
+        $class = config('product_types.'.$type.'.class') ?? config('product_types.simple.class');
+
+        $this->typeInstance = app($class);
 
         if ($this->product) {
             $this->typeInstance->setProduct($this->product);
@@ -180,10 +183,62 @@ class OrderItem extends Model implements OrderItemContract
     }
 
     /**
+     * Get product image URL with smart fallback to VIZE resin formulations and catalog.
+     */
+    public function getProductImageUrlAttribute(): string
+    {
+        if ($this->product && ! empty($this->product->base_image_url)) {
+            return $this->product->base_image_url;
+        }
+
+        $name = $this->name ?? '';
+        $lower = strtolower($name);
+
+        if (str_contains($lower, 'primax') || str_contains($lower, 'primex')) return '/rasin-product/Vize PrimeX.png';
+        if (str_contains($lower, 'epowrap pro')) return '/rasin-product/Vize EpoWrap Pro.png';
+        if (str_contains($lower, 'epowrap max')) return '/rasin-product/Vize EpoWrap Max.png';
+        if (str_contains($lower, 'epowrap')) return '/rasin-product/Vize EpoWrap.png';
+        if (str_contains($lower, 'screed')) return '/rasin-product/Vize Screed Max.png';
+        if (str_contains($lower, 'rockhard')) return '/rasin-product/Vize RockHard.png';
+        if (str_contains($lower, 'aspartic')) return '/rasin-product/Vize Aspartic Max.png';
+        if (str_contains($lower, 'urethane')) return '/rasin-product/Vize Urethane Max.png';
+        if (str_contains($lower, 'cast')) return '/rasin-product/Vize Cast Max.png';
+        if (str_contains($lower, 'topcoat') || str_contains($lower, 'coat') || str_contains($lower, 'art')) return '/rasin-product/Vize Art Max.png';
+        if (str_contains($lower, 'nano')) return '/rasin-product/Vize Nano.png';
+        if (str_contains($lower, 'pigment') || str_contains($lower, 'trio') || str_contains($lower, 'teal') || str_contains($lower, 'copper')) return '/colors/Petrol Teal.png';
+
+        if ($this->product_id) {
+            $resin = \Illuminate\Support\Facades\DB::table('vize_resins')->where('id', $this->product_id)->first();
+            if ($resin && ! empty($resin->images)) {
+                $imgs = json_decode($resin->images, true);
+                if (is_array($imgs) && ! empty($imgs[0])) {
+                    return $imgs[0];
+                }
+            }
+        }
+
+        return '/bucket.png';
+    }
+
+    /**
      * Get the product record associated with the order item.
      */
     public function product(): MorphTo
     {
+        if (empty($this->product_type) && ! empty($this->product_id)) {
+            $this->product_type = \Webkul\Product\Models\ProductProxy::modelClass();
+        }
+
+        if (empty($this->product_type)) {
+            return $this->morphInstanceTo(
+                \Webkul\Product\Models\ProductProxy::modelClass(),
+                __FUNCTION__,
+                'product_type',
+                'product_id',
+                'id'
+            )->whereRaw('1 = 0');
+        }
+
         return $this->morphTo();
     }
 
