@@ -86,6 +86,17 @@ const ROLE_OPTIONS = [
   }
 ];
 
+const resolveTrackingUrl = (carrier, awb) => {
+  if (!awb) return '#';
+  const c = (carrier || '').toLowerCase();
+  if (c.includes('bluedart') || c.includes('blue dart')) return `https://www.bluedart.com/tracking?trackNumber=${awb}`;
+  if (c.includes('shiprocket')) return `https://shiprocket.co/tracking/${awb}`;
+  if (c.includes('dtdc')) return `https://www.dtdc.in/tracking/shipment-tracking.asp?awbNo=${awb}`;
+  if (c.includes('trackon')) return `https://trackon.in/Tracking/Search?awbNo=${awb}`;
+  if (c.includes('india post') || c.includes('speed post')) return `https://www.indiapost.gov.in/_layouts/15/dpt.cept.tracking/trackconsignment.aspx`;
+  return `https://www.delhivery.com/track/package/${awb}`;
+};
+
 export default function AccountModal() {
   const {
     user,
@@ -788,12 +799,12 @@ export default function AccountModal() {
                               <span>{selectedOrder.carrier} &bull; Expected Delivery: <strong>{selectedOrder.estimatedDelivery}</strong></span>
                               {selectedOrder.delhiveryAwb && (
                                 <a
-                                  href={`https://www.delhivery.com/track/package/${selectedOrder.delhiveryAwb}`}
+                                  href={resolveTrackingUrl(selectedOrder.carrier, selectedOrder.delhiveryAwb)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: '#166534', background: '#F0FDF4', padding: '3px 8px', borderRadius: '6px', border: '1px solid #BBF7D0', fontWeight: 600, textDecoration: 'none' }}
                                 >
-                                  <span>Track on Delhivery ↗</span>
+                                  <span>Track Package ↗</span>
                                 </a>
                               )}
                             </div>

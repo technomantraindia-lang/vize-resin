@@ -81,6 +81,17 @@ const ROLE_OPTIONS = [
   }
 ];
 
+const resolveTrackingUrl = (carrier, awb) => {
+  if (!awb) return '#';
+  const c = (carrier || '').toLowerCase();
+  if (c.includes('bluedart') || c.includes('blue dart')) return `https://www.bluedart.com/tracking?trackNumber=${awb}`;
+  if (c.includes('shiprocket')) return `https://shiprocket.co/tracking/${awb}`;
+  if (c.includes('dtdc')) return `https://www.dtdc.in/tracking/shipment-tracking.asp?awbNo=${awb}`;
+  if (c.includes('trackon')) return `https://trackon.in/Tracking/Search?awbNo=${awb}`;
+  if (c.includes('india post') || c.includes('speed post')) return `https://www.indiapost.gov.in/_layouts/15/dpt.cept.tracking/trackconsignment.aspx`;
+  return `https://www.delhivery.com/track/package/${awb}`;
+};
+
 export default function AccountPage() {
   const {
     user,
@@ -471,7 +482,7 @@ export default function AccountPage() {
                           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                             {ord.delhiveryAwb && (
                               <a
-                                href={`https://www.delhivery.com/track/package/${ord.delhiveryAwb}`}
+                                href={resolveTrackingUrl(ord.carrier, ord.delhiveryAwb)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="vize-account-download-btn"
