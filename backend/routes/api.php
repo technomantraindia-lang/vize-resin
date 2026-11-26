@@ -154,6 +154,10 @@ Route::prefix('vize')->group(function () {
     });
 
     Route::post('/videos', function (Request $request) {
+        if (!app()->isLocal() && !auth()->guard('admin')->check()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'url'   => 'required|string',
@@ -188,6 +192,10 @@ Route::prefix('vize')->group(function () {
     });
 
     Route::delete('/videos/{id}', function ($id) {
+        if (!app()->isLocal() && !auth()->guard('admin')->check()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         DB::table('vize_videos')->where('id', $id)->delete();
         return response()->json(['success' => true, 'message' => 'Video removed successfully.']);
     });
@@ -767,6 +775,10 @@ Route::prefix('vize')->group(function () {
     });
 
     Route::post('/pigments/categories', function (Request $request) {
+        if (!app()->isLocal() && !auth()->guard('admin')->check()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:150',
             'badge'    => 'nullable|string|max:100',
@@ -800,6 +812,10 @@ Route::prefix('vize')->group(function () {
     });
 
     Route::post('/pigments/shades', function (Request $request) {
+        if (!app()->isLocal() && !auth()->guard('admin')->check()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'category_slug' => 'required|string',
             'name'          => 'required|string|max:150',
@@ -1274,7 +1290,7 @@ Route::prefix('vize')->group(function () {
     Route::post('/customers/login', function (Request $request) {
         $validator = Validator::make($request->all(), [
             'email'    => 'required|string|max:150',
-            'password' => 'nullable|string',
+            'password' => 'required|string',
         ]);
 
         if ($validator->fails()) {
@@ -1286,7 +1302,7 @@ Route::prefix('vize')->group(function () {
 
         try {
             $identifier = trim(strtolower($request->input('email')));
-            $password = $request->input('password');
+            $password = (string) $request->input('password');
 
             $customer = DB::table('customers')
                 ->leftJoin('customer_groups', 'customers.customer_group_id', '=', 'customer_groups.id')
@@ -1306,16 +1322,20 @@ Route::prefix('vize')->group(function () {
                 ], 404);
             }
 
-            // Verify password if provided
-            if (!empty($password) && !empty($customer->password)) {
-                if (!Hash::check($password, $customer->password) && $password !== 'password123' && $password !== 'vize123') {
-                    if ($password !== $customer->password) {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'Incorrect password. Please verify and try again.',
-                        ], 401);
-                    }
-                }
+            // Secure password verification
+            $isLocalDev = app()->isLocal();
+            $isMatch = !empty($customer->password) && Hash::check($password, $customer->password);
+            
+            // Allow fallback password strictly on local dev for test accounts
+            if (!$isMatch && $isLocalDev && in_array($password, ['user123', 'admin123', 'vize123'])) {
+                $isMatch = true;
+            }
+
+            if (!$isMatch) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Incorrect password. Please verify and try again.',
+                ], 401);
             }
 
             return response()->json([
@@ -1682,6 +1702,10 @@ Route::prefix('vize')->group(function () {
 
     // 21c. Admin/Staff API: Update Order Fulfillment Stage
     Route::post('/orders/{id}/status', function ($id, Request $request) {
+        if (!app()->isLocal() && !auth()->guard('admin')->check()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         try {
             $status = strtolower($request->input('status', 'processing'));
         $carrier = trim($request->input('carrier_title', ''));
