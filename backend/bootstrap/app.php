@@ -65,9 +65,41 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (\Throwable $e, $request) {
+            // Always log the full error server-side
             \Illuminate\Support\Facades\Log::error($e->getMessage() . "\n" . $e->getTraceAsString());
-            if ($request->is('admin*') || $request->is('api*') || $request->is('debug*')) {
-                return response('<div style="font-family:monospace;padding:30px;background:#181825;color:#cdd6f4;"><h2>VIZE Admin Exception</h2><p style="color:#f38ba8;font-size:16px;"><b>' . e($e->getMessage()) . '</b></p><p style="color:#a6adc8;">File: ' . e($e->getFile()) . ':' . e($e->getLine()) . '</p><details><summary style="cursor:pointer;color:#89b4fa;">Stack Trace</summary><pre style="white-space:pre-wrap;font-size:12px;color:#fab387;">' . e($e->getTraceAsString()) . '</pre></details></div>', 500);
+
+            $isDebug = config('app.debug');
+
+            // --- API routes: always return clean JSON, never HTML ---
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $isDebug
+                        ? $e->getMessage()
+                        : 'An unexpected server error occurred. Please try again.',
+                    'error' => $isDebug ? [
+                        'exception' => get_class($e),
+                        'file'      => $e->getFile() . ':' . $e->getLine(),
+                        'trace'     => array_slice(explode("\n", $e->getTraceAsString()), 0, 10),
+                    ] : null,
+                ], 500);
             }
+
+            // --- Admin / debug web routes: styled HTML only in debug mode ---
+            if ($isDebug && ($request->is('admin*') || $request->is('debug*'))) {
+                return response(
+                    '<div style="font-family:monospace;padding:30px;background:#181825;color:#cdd6f4;">'
+                    . '<h2 style="color:#cba6f7;">VIZE Admin Exception</h2>'
+                    . '<p style="color:#f38ba8;font-size:16px;"><b>' . e($e->getMessage()) . '</b></p>'
+                    . '<p style="color:#a6adc8;">File: ' . e($e->getFile()) . ':' . e($e->getLine()) . '</p>'
+                    . '<details><summary style="cursor:pointer;color:#89b4fa;">Stack Trace</summary>'
+                    . '<pre style="white-space:pre-wrap;font-size:12px;color:#fab387;">' . e($e->getTraceAsString()) . '</pre>'
+                    . '</details></div>',
+                    500
+                );
+            }
+
+            // --- Production web errors: let Laravel's default handler render a clean page ---
+            // Return null so Laravel continues to its default exception renderer
         });
     })->create();

@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import HomePage from './pages/HomePage';
 import ProductDetailPage from './pages/ProductDetailPage';
 import CartPage from './pages/CartPage';
@@ -28,7 +29,8 @@ function App() {
         <CartDrawer />
         <AccountModal />
         <OfferPopup />
-        <Routes>
+        <ErrorBoundary>
+          <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
@@ -75,7 +77,8 @@ function App() {
           <Route path="/shipping" element={<ShippingPolicyPage />} />
           <Route path="/delivery-policy" element={<ShippingPolicyPage />} />
           <Route path="*" element={<HomePage />} />
-        </Routes>
+          </Routes>
+        </ErrorBoundary>
       </CartProvider>
     </AuthProvider>
   );
