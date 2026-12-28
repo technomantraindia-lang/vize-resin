@@ -100,10 +100,9 @@
             <x-slot:content class="!p-0">
                 <div class="flex items-center gap-1.5 border border-b-gray-300 px-4 py-2 dark:border-gray-800 sm:px-5 sm:py-2.5">
                     <img
-                        src="{{ url('cache/logo/bagisto.png') }}"
-                        class="sm:h-6 sm:w-6"
-                        width="20"
-                        height="20"
+                        src="{{ asset('images/vize-logo.png') }}"
+                        class="h-6 w-auto object-contain"
+                        alt="VIZE"
                     />
 
                     <!-- Version -->

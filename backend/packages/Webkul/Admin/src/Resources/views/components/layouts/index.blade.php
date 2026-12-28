@@ -55,7 +55,7 @@
     <link
         rel="preload"
         as="image"
-        href="{{ url('cache/logo/bagisto.png') }}"
+        href="{{ asset('images/vize-logo.png') }}"
     >
 
     @if ($favicon = core()->getConfigData('general.design.admin_logo.favicon'))

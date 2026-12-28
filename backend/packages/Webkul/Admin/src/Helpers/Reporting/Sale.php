@@ -13,6 +13,31 @@ use Webkul\Sales\Repositories\RefundRepository;
 class Sale extends AbstractReporting
 {
     /**
+     * Order statuses excluded from confirmed revenue/qty reporting when uninvoiced.
+     */
+    private const UNPAID_STATUSES_SQL = "'canceled', 'fraud', 'pending_payment'";
+
+    /**
+     * Build an SQL expression that prefers invoiced totals and falls back to confirmed order totals.
+     */
+    private function revenueExpression(string $invoicedCol, string $orderCol, string $refundedCol, string $prefix = ''): string
+    {
+        return "CASE WHEN {$prefix}{$invoicedCol} > 0 THEN {$prefix}{$invoicedCol} - {$prefix}{$refundedCol} "
+            ."WHEN {$prefix}status NOT IN (".self::UNPAID_STATUSES_SQL.") THEN GREATEST({$prefix}{$orderCol} - {$prefix}{$refundedCol}, 0) "
+            .'ELSE 0 END';
+    }
+
+    /**
+     * Build an SQL expression for subtotal (falling back to grand total if subtotal is unset).
+     */
+    private function subTotalExpression(string $prefix = ''): string
+    {
+        return "CASE WHEN {$prefix}base_sub_total_invoiced > 0 THEN {$prefix}base_sub_total_invoiced - {$prefix}base_sub_total_refunded "
+            ."WHEN {$prefix}status NOT IN (".self::UNPAID_STATUSES_SQL.") THEN GREATEST(COALESCE(NULLIF({$prefix}base_sub_total, 0), {$prefix}base_grand_total) - {$prefix}base_sub_total_refunded, 0) "
+            .'ELSE 0 END';
+    }
+
+    /**
      * Create a helper instance.
      *
      * @return void
@@ -169,11 +194,13 @@ class Sale extends AbstractReporting
      */
     public function getTotalSales($startDate, $endDate): float
     {
-        return $this->orderRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (float) $this->orderRepository
             ->resetModel()
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum(DB::raw('base_grand_total_invoiced - base_grand_total_refunded'));
+            ->sum(DB::raw($this->revenueExpression('base_grand_total_invoiced', 'base_grand_total', 'base_grand_total_refunded', $tablePrefix)));
     }
 
     /**
@@ -184,11 +211,13 @@ class Sale extends AbstractReporting
      */
     public function getSubTotalSales($startDate, $endDate): float
     {
-        return $this->orderRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (float) $this->orderRepository
             ->resetModel()
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum(DB::raw('base_sub_total_invoiced - base_sub_total_refunded'));
+            ->sum(DB::raw($this->subTotalExpression($tablePrefix)));
     }
 
     /**
@@ -223,10 +252,12 @@ class Sale extends AbstractReporting
      */
     public function getTotalSalesOverTime($startDate, $endDate, $period, $includeEmpty): array
     {
+        $tablePrefix = DB::getTablePrefix();
+
         return $this->getOverTimeStats(
             $startDate,
             $endDate,
-            'SUM(base_grand_total_invoiced - base_grand_total_refunded)',
+            'SUM('.$this->revenueExpression('base_grand_total_invoiced', 'base_grand_total', 'base_grand_total_refunded', $tablePrefix).')',
             $period
         );
     }
@@ -253,11 +284,14 @@ class Sale extends AbstractReporting
      */
     public function getAverageSales($startDate, $endDate): ?float
     {
-        return $this->orderRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (float) ($this->orderRepository
             ->resetModel()
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->avg(DB::raw('base_grand_total_invoiced - base_grand_total_refunded'));
+            ->whereRaw("({$tablePrefix}base_grand_total_invoiced > 0 OR {$tablePrefix}status NOT IN (".self::UNPAID_STATUSES_SQL.'))')
+            ->avg(DB::raw($this->revenueExpression('base_grand_total_invoiced', 'base_grand_total', 'base_grand_total_refunded', $tablePrefix))) ?? 0);
     }
 
     /**
@@ -292,10 +326,15 @@ class Sale extends AbstractReporting
      */
     public function getAverageSalesOverTime($startDate, $endDate, $period, $includeEmpty): array
     {
+        $tablePrefix = DB::getTablePrefix();
+
+        $expr = $this->revenueExpression('base_grand_total_invoiced', 'base_grand_total', 'base_grand_total_refunded', $tablePrefix);
+        $cond = "({$tablePrefix}base_grand_total_invoiced > 0 OR {$tablePrefix}status NOT IN (".self::UNPAID_STATUSES_SQL.'))';
+
         return $this->getOverTimeStats(
             $startDate,
             $endDate,
-            'AVG(base_grand_total_invoiced - base_grand_total_refunded)',
+            "COALESCE(AVG(CASE WHEN {$cond} THEN {$expr} ELSE NULL END), 0)",
             $period
         );
     }
@@ -391,11 +430,13 @@ class Sale extends AbstractReporting
      */
     public function getTaxCollected($startDate, $endDate): float
     {
-        return $this->orderRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (float) $this->orderRepository
             ->resetModel()
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum(DB::raw('base_tax_amount_invoiced - base_tax_amount_refunded'));
+            ->sum(DB::raw($this->revenueExpression('base_tax_amount_invoiced', 'base_tax_amount', 'base_tax_amount_refunded', $tablePrefix)));
     }
 
     /**
@@ -430,10 +471,12 @@ class Sale extends AbstractReporting
      */
     public function getTaxCollectedOverTime($startDate, $endDate, $period, $includeEmpty): array
     {
+        $tablePrefix = DB::getTablePrefix();
+
         return $this->getOverTimeStats(
             $startDate,
             $endDate,
-            'SUM(base_tax_amount_invoiced - base_tax_amount_refunded)',
+            'SUM('.$this->revenueExpression('base_tax_amount_invoiced', 'base_tax_amount', 'base_tax_amount_refunded', $tablePrefix).')',
             $period
         );
     }
@@ -483,11 +526,13 @@ class Sale extends AbstractReporting
      */
     public function getShippingCollected($startDate, $endDate): float
     {
-        return $this->orderRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (float) $this->orderRepository
             ->resetModel()
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum(DB::raw('base_shipping_invoiced - base_shipping_refunded'));
+            ->sum(DB::raw($this->revenueExpression('base_shipping_invoiced', 'base_shipping_amount', 'base_shipping_refunded', $tablePrefix)));
     }
 
     /**
@@ -522,10 +567,12 @@ class Sale extends AbstractReporting
      */
     public function getShippingCollectedOverTime($startDate, $endDate, $period, $includeEmpty): array
     {
+        $tablePrefix = DB::getTablePrefix();
+
         return $this->getOverTimeStats(
             $startDate,
             $endDate,
-            'SUM(base_shipping_invoiced - base_shipping_refunded)',
+            'SUM('.$this->revenueExpression('base_shipping_invoiced', 'base_shipping_amount', 'base_shipping_refunded', $tablePrefix).')',
             $period
         );
     }
@@ -537,14 +584,16 @@ class Sale extends AbstractReporting
      */
     public function getTopShippingMethods($limit = null): Collection
     {
+        $tablePrefix = DB::getTablePrefix();
+
         return $this->orderRepository
             ->resetModel()
             ->select('shipping_title as title')
-            ->addSelect(DB::raw('SUM(base_shipping_invoiced - base_shipping_refunded) as total'))
+            ->addSelect(DB::raw('SUM('.$this->revenueExpression('base_shipping_invoiced', 'base_shipping_amount', 'base_shipping_refunded', $tablePrefix).') as total'))
             ->whereIn('channel_id', $this->channelIds)
             ->whereBetween('created_at', [$this->startDate, $this->endDate])
             ->whereNotNull('shipping_method')
-            ->groupBy('shipping_method')
+            ->groupBy('shipping_method', 'shipping_title')
             ->orderByDesc('total')
             ->limit($limit)
             ->get();
@@ -642,14 +691,18 @@ class Sale extends AbstractReporting
      */
     public function getTopPaymentMethods($limit = null): Collection
     {
+        $tablePrefix = DB::getTablePrefix();
+
         return $this->orderRepository
             ->resetModel()
             ->leftJoin('order_payment', 'orders.id', '=', 'order_payment.order_id')
-            ->select('method', 'method_title as title')
+            ->select('method', DB::raw('MAX(method_title) as title'))
             ->addSelect(DB::raw('COUNT(*) as total'))
             ->addSelect(DB::raw('SUM(base_grand_total) as base_total'))
             ->whereIn('orders.channel_id', $this->channelIds)
             ->whereBetween('orders.created_at', [$this->startDate, $this->endDate])
+            ->whereNotNull('method')
+            ->whereRaw("({$tablePrefix}orders.base_grand_total_invoiced > 0 OR {$tablePrefix}orders.status NOT IN (".self::UNPAID_STATUSES_SQL.'))')
             ->groupBy('method')
             ->orderByDesc('total')
             ->limit($limit)

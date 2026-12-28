@@ -16,6 +16,31 @@ use Webkul\Sales\Repositories\OrderItemRepository;
 class Product extends AbstractReporting
 {
     /**
+     * Order statuses excluded from confirmed sales reporting when uninvoiced.
+     */
+    private const UNPAID_STATUSES_SQL = "'canceled', 'fraud', 'pending_payment'";
+
+    /**
+     * SQL expression for sold item quantity (prefers invoiced qty, falls back to ordered qty on confirmed orders).
+     */
+    private function soldQtyExpression(string $prefix = ''): string
+    {
+        return "CASE WHEN {$prefix}order_items.qty_invoiced > 0 THEN {$prefix}order_items.qty_invoiced - {$prefix}order_items.qty_refunded "
+            ."WHEN {$prefix}orders.status NOT IN (".self::UNPAID_STATUSES_SQL.") THEN GREATEST({$prefix}order_items.qty_ordered - {$prefix}order_items.qty_refunded, 0) "
+            .'ELSE 0 END';
+    }
+
+    /**
+     * SQL expression for item revenue (prefers invoiced total, falls back to ordered total on confirmed orders).
+     */
+    private function itemRevenueExpression(string $prefix = ''): string
+    {
+        return "CASE WHEN {$prefix}order_items.base_total_invoiced > 0 THEN {$prefix}order_items.base_total_invoiced - {$prefix}order_items.base_amount_refunded "
+            ."WHEN {$prefix}orders.status NOT IN (".self::UNPAID_STATUSES_SQL.") THEN GREATEST({$prefix}order_items.base_total - {$prefix}order_items.base_amount_refunded, 0) "
+            .'ELSE 0 END';
+    }
+
+    /**
      * Create a helper instance.
      *
      * @return void
@@ -75,12 +100,15 @@ class Product extends AbstractReporting
      */
     public function getTotalSoldQuantities($startDate, $endDate): int
     {
-        return $this->orderItemRepository
+        $tablePrefix = DB::getTablePrefix();
+
+        return (int) ($this->orderItemRepository
             ->resetModel()
             ->leftJoin('orders', 'order_items.order_id', '=', 'orders.id')
             ->whereIn('orders.channel_id', $this->channelIds)
             ->whereBetween('order_items.created_at', [$startDate, $endDate])
-            ->value(DB::raw('SUM(qty_invoiced - qty_refunded)')) ?? 0;
+            ->selectRaw('COALESCE(SUM('.$this->soldQtyExpression($tablePrefix).'), 0) as total_qty')
+            ->value('total_qty') ?? 0);
     }
 
     /**
@@ -189,6 +217,10 @@ class Product extends AbstractReporting
      */
     public function getTopSellingProductsByRevenue($limit = null): Collection
     {
+        $tablePrefix = DB::getTablePrefix();
+        $revExpr = $this->itemRevenueExpression($tablePrefix);
+        $qtyExpr = $this->soldQtyExpression($tablePrefix);
+
         $items = $this->orderItemRepository
             ->resetModel()
             ->with(['product', 'product.attribute_family', 'product.attribute_values', 'product.images'])
@@ -197,15 +229,15 @@ class Product extends AbstractReporting
                 'order_items.product_id',
                 'order_items.name',
                 'order_items.price',
-                DB::raw('COALESCE(NULLIF(SUM(order_items.base_total_invoiced - order_items.base_amount_refunded), 0), SUM(order_items.base_total)) as revenue'),
-                DB::raw('SUM(order_items.qty_ordered) as total_qty_ordered'),
+                DB::raw("SUM({$revExpr}) as revenue"),
+                DB::raw("SUM({$qtyExpr}) as total_qty_ordered"),
                 DB::raw('COUNT(DISTINCT orders.id) as total_orders'),
                 DB::raw('COUNT(DISTINCT orders.customer_id) as total_customers')
             )
             ->whereNull('order_items.parent_id')
             ->whereIn('orders.channel_id', $this->channelIds)
             ->whereBetween('order_items.created_at', [$this->startDate, $this->endDate])
-            ->having(DB::raw('COALESCE(NULLIF(SUM(order_items.base_total_invoiced - order_items.base_amount_refunded), 0), SUM(order_items.base_total))'), '>', 0)
+            ->having(DB::raw("SUM({$revExpr})"), '>', 0)
             ->groupBy('order_items.product_id', 'order_items.name', 'order_items.price')
             ->orderBy('revenue', 'DESC')
             ->limit($limit)
@@ -236,16 +268,24 @@ class Product extends AbstractReporting
      */
     public function getTopSellingProductsByQuantity($limit = null): Collection
     {
+        $tablePrefix = DB::getTablePrefix();
+        $qtyExpr = $this->soldQtyExpression($tablePrefix);
+
         $items = $this->orderItemRepository
             ->resetModel()
             ->with(['product', 'product.attribute_family', 'product.attribute_values', 'product.images'])
             ->leftJoin('orders', 'order_items.order_id', '=', 'orders.id')
-            ->addSelect('*', DB::raw('SUM(qty_invoiced - qty_refunded) as total_qty_ordered'))
-            ->whereNull('parent_id')
-            ->whereIn('channel_id', $this->channelIds)
+            ->addSelect(
+                'order_items.product_id',
+                'order_items.name',
+                'order_items.price',
+                DB::raw("SUM({$qtyExpr}) as total_qty_ordered")
+            )
+            ->whereNull('order_items.parent_id')
+            ->whereIn('orders.channel_id', $this->channelIds)
             ->whereBetween('order_items.created_at', [$this->startDate, $this->endDate])
-            ->having(DB::raw('SUM(qty_invoiced - qty_refunded)'), '>', 0)
-            ->groupBy('product_id')
+            ->having(DB::raw("SUM({$qtyExpr})"), '>', 0)
+            ->groupBy('order_items.product_id', 'order_items.name', 'order_items.price')
             ->orderBy('total_qty_ordered', 'DESC')
             ->limit($limit)
             ->get();
@@ -254,9 +294,9 @@ class Product extends AbstractReporting
             return [
                 'id' => $item->product_id,
                 'name' => $item->name,
-                'price' => $item->product?->price,
+                'price' => $item->product?->price ?? $item->price,
                 'formatted_price' => core()->formatBasePrice($item->price),
-                'total_qty_ordered' => $item->total_qty_ordered,
+                'total_qty_ordered' => (int) $item->total_qty_ordered,
                 'images' => $item->product?->images,
             ];
         });
@@ -346,9 +386,9 @@ class Product extends AbstractReporting
             ->leftJoin('orders', 'order_items.order_id', '=', 'orders.id')
             ->select(
                 DB::raw("$groupColumn AS date"),
-                DB::raw('COUNT(*) AS total')
+                DB::raw('SUM('.$this->soldQtyExpression($tablePrefix).') AS total')
             )
-            ->whereIn('channel_id', $this->channelIds)
+            ->whereIn('orders.channel_id', $this->channelIds)
             ->whereBetween('order_items.created_at', [$startDate, $endDate])
             ->groupBy('date')
             ->get();

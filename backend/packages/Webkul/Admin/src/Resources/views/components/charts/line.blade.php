@@ -6,11 +6,16 @@
         type="text/x-template"
         id="v-charts-line-template"
     >
-        <canvas
-            :id="$.uid + '_chart'"
-            class="flex w-full items-end"
+        <div
+            ref="chartContainer"
+            class="relative w-full min-w-0"
             :style="'aspect-ratio:' + aspectRatio + '/1'"
-        ></canvas>
+        >
+            <canvas
+                :id="$.uid + '_chart'"
+                class="block h-full w-full"
+            ></canvas>
+        </div>
     </script>
 
     <script type="module">
@@ -20,12 +25,12 @@
             props: {
                 labels: {
                     type: Array, 
-                    default: [],
+                    default: () => [],
                 },
 
                 datasets: {
                     type: Array, 
-                    default: true,
+                    default: () => [],
                 },
 
                 aspectRatio: {
@@ -37,11 +42,33 @@
             data() {
                 return {
                     chart: undefined,
+                    resizeObserver: undefined,
                 }
             },
 
             mounted() {
-                this.prepare();
+                this.$nextTick(() => {
+                    this.prepare();
+
+                    if (typeof ResizeObserver !== 'undefined' && this.$refs.chartContainer) {
+                        this.resizeObserver = new ResizeObserver(() => {
+                            if (this.chart) {
+                                this.chart.resize();
+                            }
+                        });
+                        this.resizeObserver.observe(this.$refs.chartContainer);
+                    }
+                });
+            },
+
+            beforeUnmount() {
+                if (this.resizeObserver) {
+                    this.resizeObserver.disconnect();
+                }
+
+                if (this.chart) {
+                    this.chart.destroy();
+                }
             },
 
             methods: {
@@ -50,7 +77,12 @@
                         this.chart.destroy();
                     }
 
-                    this.chart = new Chart(document.getElementById(this.$.uid + '_chart'), {
+                    const canvas = document.getElementById(this.$.uid + '_chart');
+                    if (! canvas || typeof Chart === 'undefined') {
+                        return;
+                    }
+
+                    this.chart = new Chart(canvas, {
                         type: 'line',
                         
                         data: {
@@ -60,16 +92,16 @@
                         },
                 
                         options: {
-                            aspectRatio: this.aspectRatio,
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: {
+                                duration: 250,
+                            },
                             
                             plugins: {
                                 legend: {
                                     display: false
                                 },
-
-                                {{-- tooltip: {
-                                    enabled: false,
-                                } --}}
                             },
                             
                             scales: {

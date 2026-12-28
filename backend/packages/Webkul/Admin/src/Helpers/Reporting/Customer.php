@@ -122,6 +122,9 @@ class Customer extends AbstractReporting
     public function getCustomersWithMostSales($limit = null): Collection
     {
         $tablePrefix = DB::getTablePrefix();
+        $salesExpr = "CASE WHEN {$tablePrefix}orders.base_grand_total_invoiced > 0 THEN {$tablePrefix}orders.base_grand_total_invoiced - {$tablePrefix}orders.base_grand_total_refunded "
+            ."WHEN {$tablePrefix}orders.status NOT IN ('canceled', 'fraud', 'pending_payment') THEN GREATEST({$tablePrefix}orders.base_grand_total - {$tablePrefix}orders.base_grand_total_refunded, 0) "
+            .'ELSE 0 END';
 
         return $this->orderRepository
             ->resetModel()
@@ -129,7 +132,7 @@ class Customer extends AbstractReporting
                 'orders.customer_id as id',
                 'orders.customer_email as email',
                 DB::raw('CONCAT('.$tablePrefix.'orders.customer_first_name, " ", '.$tablePrefix.'orders.customer_last_name) as full_name'),
-                DB::raw('SUM(base_grand_total_invoiced - base_grand_total_refunded) as total'),
+                DB::raw("SUM({$salesExpr}) as total"),
                 DB::raw('COUNT(*) as orders')
             )
             ->whereIn('channel_id', $this->channelIds)

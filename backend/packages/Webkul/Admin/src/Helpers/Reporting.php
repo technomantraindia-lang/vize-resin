@@ -157,15 +157,19 @@ class Reporting
 
         $totalOrders = $this->saleReporting->getTotalUniqueOrdersUsers($startDate, $endDate);
 
+        // Guest storefront checkouts may bypass Bagisto's server-side cart table;
+        // ensure funnel denominator never drops below completed checkout users.
+        $effectiveCarts = max($totalCarts, $totalOrders);
+
         return [
             'carts' => [
-                'total' => $totalCarts,
-                'progress' => $totalCarts ? 100 : 0,
+                'total' => $effectiveCarts,
+                'progress' => $effectiveCarts ? 100 : 0,
             ],
 
             'orders' => [
                 'total' => $totalOrders,
-                'progress' => round(min($totalCarts > 0 ? ($totalOrders * 100) / $totalCarts : 0, 100), 1),
+                'progress' => $effectiveCarts > 0 ? round(min(($totalOrders * 100) / $effectiveCarts, 100), 1) : 0,
             ],
         ];
     }
@@ -424,15 +428,15 @@ class Reporting
             ];
         }
 
-        $totalOrders = $this->saleReporting->getTotalOrdersProgress();
-
         $paymentMethods = $this->saleReporting->getTopPaymentMethods(5);
 
-        $paymentMethods->map(function ($paymentMethod) use ($totalOrders) {
-            if (! $totalOrders['current']) {
+        $totalPaymentOrders = (int) $paymentMethods->sum('total');
+
+        $paymentMethods->map(function ($paymentMethod) use ($totalPaymentOrders) {
+            if (! $totalPaymentOrders) {
                 $paymentMethod->progress = 0;
             } else {
-                $paymentMethod->progress = ($paymentMethod->total * 100) / $totalOrders['current'];
+                $paymentMethod->progress = round(($paymentMethod->total * 100) / $totalPaymentOrders, 2);
             }
 
             $paymentMethod->formatted_total = core()->formatBasePrice($paymentMethod->base_total);
@@ -834,7 +838,7 @@ class Reporting
             if (! $totalSales['current']) {
                 $product['progress'] = 0;
             } else {
-                $product['progress'] = ($product['revenue'] * 100) / $totalSales['current'];
+                $product['progress'] = round(min(($product['revenue'] * 100) / $totalSales['current'], 100), 2);
             }
 
             $product['formatted_revenue'] = core()->formatBasePrice($product['revenue']);
