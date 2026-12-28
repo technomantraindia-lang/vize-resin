@@ -157,19 +157,17 @@ class Reporting
 
         $totalOrders = $this->saleReporting->getTotalUniqueOrdersUsers($startDate, $endDate);
 
-        // Guest storefront checkouts may bypass Bagisto's server-side cart table;
-        // ensure funnel denominator never drops below completed checkout users.
-        $effectiveCarts = max($totalCarts, $totalOrders);
-
         return [
             'carts' => [
-                'total' => $effectiveCarts,
-                'progress' => $effectiveCarts ? 100 : 0,
+                'total' => $totalCarts,
+                'progress' => $totalCarts ? 100 : 0,
             ],
 
             'orders' => [
                 'total' => $totalOrders,
-                'progress' => $effectiveCarts > 0 ? round(min(($totalOrders * 100) / $effectiveCarts, 100), 1) : 0,
+                'progress' => $totalCarts > 0
+                    ? round(min(($totalOrders * 100) / $totalCarts, 100), 1)
+                    : 0,
             ],
         ];
     }
