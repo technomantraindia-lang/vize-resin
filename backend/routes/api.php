@@ -1833,20 +1833,25 @@ Route::prefix('vize')->group(function () {
                 ], 422);
             }
 
-            if ($paymentMethod === 'online') {
-                if (! RazorpayPaymentController::hasCredentials()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Online payment gateway is currently unavailable. Please choose RTGS/NEFT or contact support.',
-                    ], 500);
-                }
+            if ($paymentMethod !== 'online') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only online payment via Razorpay is accepted.',
+                ], 422);
+            }
 
-                if ($grandTotal < 1) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Online payment amount must be at least ₹1.',
-                    ], 422);
-                }
+            if (! RazorpayPaymentController::hasCredentials()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Online payment gateway is currently unavailable. Please contact support.',
+                ], 500);
+            }
+
+            if ($grandTotal < 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Online payment amount must be at least ₹1.',
+                ], 422);
             }
 
             // 1. Resolve Customer

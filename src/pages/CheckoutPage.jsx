@@ -14,7 +14,6 @@ import {
   User,
   CreditCard,
   QrCode,
-  Landmark,
   BadgePercent,
   Sparkles,
   Printer,
@@ -89,7 +88,7 @@ export default function CheckoutPage() {
   const [addressTag, setAddressTag] = useState('Workshop & Studio');
   const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
 
-  // Payment Method: 'online' | 'bank_wire' | 'cod'
+  // Payment Method: 'online' (Razorpay)
   const [paymentMethod, setPaymentMethod] = useState('online');
   const [orderNotes, setOrderNotes] = useState('');
 
@@ -487,7 +486,7 @@ export default function CheckoutPage() {
           customerEmail: email,
           customerPhone: phone,
           itemCount: cartItems.length,
-          paymentMethod: paymentMethod === 'bank_wire' ? 'Advance RTGS / NEFT' : 'Razorpay (UPI / Cards / NetBanking)',
+          paymentMethod: 'Razorpay (UPI / Cards / NetBanking)',
         });
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1052,31 +1051,6 @@ export default function CheckoutPage() {
                       </div>
                       <p className="vize-checkout-pay-desc">
                         Secured by <strong>Razorpay</strong>. Instant automated payment verification for priority same-day pallet dispatch.
-                      </p>
-                    </div>
-                  </label>
-
-                  {/* Option 2: Advance RTGS / NEFT */}
-                  <label
-                    className={`vize-checkout-pay-card ${paymentMethod === 'bank_wire' ? 'selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="bank_wire"
-                      checked={paymentMethod === 'bank_wire'}
-                      onChange={() => setPaymentMethod('bank_wire')}
-                      className="vize-checkout-pay-radio"
-                    />
-                    <div className="vize-checkout-pay-body">
-                      <div className="vize-checkout-pay-title-row">
-                        <span className="vize-checkout-pay-title">
-                          <Landmark size={18} style={{ color: '#8C4830' }} />
-                          <span>Advance RTGS / NEFT (Direct to VIZE Chemicals Bank Account)</span>
-                        </span>
-                      </div>
-                      <p className="vize-checkout-pay-desc">
-                        Proforma invoice generated instantly. Dispatch initiated upon UTR confirmation.
                       </p>
                     </div>
                   </label>
