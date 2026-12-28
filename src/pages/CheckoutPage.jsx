@@ -12,8 +12,6 @@ import {
   Phone,
   Mail,
   User,
-  CreditCard,
-  QrCode,
   BadgePercent,
   Sparkles,
   Printer,
@@ -89,7 +87,7 @@ export default function CheckoutPage() {
   const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
 
   // Payment Method: 'online' (Razorpay)
-  const [paymentMethod, setPaymentMethod] = useState('online');
+  const paymentMethod = 'online';
   const [orderNotes, setOrderNotes] = useState('');
 
   // Processing & Success State
@@ -1014,53 +1012,6 @@ export default function CheckoutPage() {
                         style={{ fontFamily: 'monospace', textTransform: 'uppercase' }}
                       />
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 4. Payment Method Selection */}
-              <div className="vize-checkout-card">
-                <div className="vize-checkout-card-header">
-                  <div className="vize-checkout-step-title">
-                    <span className="vize-checkout-step-num">4</span>
-                    <h2 className="vize-checkout-card-title">Payment & Dispatch Settlement</h2>
-                  </div>
-                  <span className="vize-checkout-step-meta">Safe & Encrypted</span>
-                </div>
-
-                <div className="vize-checkout-pay-list">
-                  {/* Option 1: Instant UPI & Cards */}
-                  <label
-                    className={`vize-checkout-pay-card ${paymentMethod === 'online' ? 'selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="online"
-                      checked={paymentMethod === 'online'}
-                      onChange={() => setPaymentMethod('online')}
-                      className="vize-checkout-pay-radio"
-                    />
-                    <div className="vize-checkout-pay-body">
-                      <div className="vize-checkout-pay-title-row">
-                        <span className="vize-checkout-pay-title">
-                          <QrCode size={18} style={{ color: '#8C4830' }} />
-                          <span>Instant UPI (GPay, PhonePe, Paytm) & Cards / NetBanking</span>
-                        </span>
-                        <span className="vize-checkout-pay-badge">FASTEST</span>
-                      </div>
-                      <p className="vize-checkout-pay-desc">
-                        Secured by <strong>Razorpay</strong>. Instant automated payment verification for priority same-day pallet dispatch.
-                      </p>
-                    </div>
-                  </label>
-
-                  {/* Prepaid Policy Notice */}
-                  <div style={{ marginTop: '0.75rem', padding: '10px 14px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <ShieldCheck size={18} style={{ color: '#0F766E', flexShrink: 0 }} />
-                    <span style={{ fontSize: '0.76rem', color: '#475569', lineHeight: 1.4 }}>
-                      <strong>100% Prepaid Dispatch Policy:</strong> All VIZE chemical compounds &amp; resins are manufactured &amp; batch-tested to order. We do not offer COD. All shipments are insured and dispatched directly from Ahmedabad Central Plant.
-                    </span>
                   </div>
                 </div>
               </div>
