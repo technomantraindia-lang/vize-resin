@@ -87,6 +87,14 @@ class RazorpayPayment extends Payment
      */
     public function isSandbox()
     {
+        $liveId = $this->getConfigData('client_id');
+        $testId = $this->getConfigData('test_client_id');
+        $envKey = (string) config('services.razorpay.key_id', '');
+
+        if (! $liveId && (! $testId || $testId === 'TEST_CLIENT_ID') && $envKey !== '') {
+            return ! str_starts_with($envKey, 'rzp_live_');
+        }
+
         return (bool) $this->getConfigData('sandbox');
     }
 
@@ -97,9 +105,15 @@ class RazorpayPayment extends Payment
      */
     public function getApiKey()
     {
-        return $this->isSandbox()
-            ? $this->getConfigData('test_client_id')
-            : $this->getConfigData('client_id');
+        if ($this->isSandbox()) {
+            $testId = $this->getConfigData('test_client_id');
+
+            return ($testId && $testId !== 'TEST_CLIENT_ID')
+                ? $testId
+                : config('services.razorpay.key_id');
+        }
+
+        return $this->getConfigData('client_id') ?: config('services.razorpay.key_id');
     }
 
     /**
@@ -109,9 +123,15 @@ class RazorpayPayment extends Payment
      */
     public function getApiSecret()
     {
-        return $this->isSandbox()
-            ? $this->getConfigData('test_client_secret')
-            : $this->getConfigData('client_secret');
+        if ($this->isSandbox()) {
+            $testSecret = $this->getConfigData('test_client_secret');
+
+            return ($testSecret && $testSecret !== 'TEST_CLIENT_SECRET')
+                ? $testSecret
+                : config('services.razorpay.key_secret');
+        }
+
+        return $this->getConfigData('client_secret') ?: config('services.razorpay.key_secret');
     }
 
     /**
@@ -121,7 +141,7 @@ class RazorpayPayment extends Payment
      */
     public function getMerchantName()
     {
-        return $this->getConfigData('merchant_name');
+        return $this->getConfigData('merchant_name') ?: config('services.razorpay.merchant_name');
     }
 
     /**

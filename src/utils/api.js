@@ -78,40 +78,49 @@ export async function fetchFromApi(endpoint, options = {}) {
       // 1. Try Vite local proxy first (same-origin, zero CORS issues, instant response)
       try {
         const proxyRes = await fetch(cleanEndpoint, options);
+        const proxyJson = await proxyRes.json().catch(() => null);
         if (proxyRes.ok) {
-          const json = await proxyRes.json();
-          if (json && json.success !== false) {
-            if (isCacheable) apiCache.set(cleanEndpoint, { data: json, timestamp: Date.now() });
-            return json;
+          if (proxyJson && (method !== 'GET' || proxyJson.success !== false)) {
+            if (isCacheable) apiCache.set(cleanEndpoint, { data: proxyJson, timestamp: Date.now() });
+            return proxyJson;
           }
+        } else if (method !== 'GET') {
+          if (proxyJson && typeof proxyJson === 'object') return proxyJson;
+          throw new Error(`HTTP error ${proxyRes.status}`);
         }
-      } catch {
+      } catch (err) {
+        if (method !== 'GET' && err?.message?.startsWith('HTTP error ')) throw err;
         // Proxy failed or not active, try direct local port 8000 below
       }
 
       // 2. Try direct local Laravel port 8000
       try {
         const localRes = await fetch(`http://127.0.0.1:8000${cleanEndpoint}`, options);
+        const localJson = await localRes.json().catch(() => null);
         if (localRes.ok) {
-          const json = await localRes.json();
-          if (json && json.success !== false) {
-            if (isCacheable) apiCache.set(cleanEndpoint, { data: json, timestamp: Date.now() });
-            return json;
+          if (localJson && (method !== 'GET' || localJson.success !== false)) {
+            if (isCacheable) apiCache.set(cleanEndpoint, { data: localJson, timestamp: Date.now() });
+            return localJson;
           }
+        } else if (method !== 'GET') {
+          if (localJson && typeof localJson === 'object') return localJson;
+          throw new Error(`HTTP error ${localRes.status}`);
         }
       } catch (err) {
+        if (method !== 'GET' && err?.message?.startsWith('HTTP error ')) throw err;
         console.warn(`Local backend unreachable for ${cleanEndpoint}:`, err);
       }
     }
 
-    // In production (or if running outside localhost without .env), use Railway backend
+    // In production (or if running outside localhost without .env), use live backend
     const liveRes = await fetch(`${API_BASE_URL}${cleanEndpoint}`, options);
+    const liveJson = await liveRes.json().catch(() => null);
     if (!liveRes.ok) {
+      if (liveJson && typeof liveJson === 'object') return liveJson;
       throw new Error(`HTTP error ${liveRes.status}`);
     }
-    const json = await liveRes.json();
-    if (isCacheable) apiCache.set(cleanEndpoint, { data: json, timestamp: Date.now() });
-    return json;
+    if (isCacheable) apiCache.set(cleanEndpoint, { data: liveJson, timestamp: Date.now() });
+    return liveJson;
   })();
 
   if (isCacheable) {

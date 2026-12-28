@@ -69,10 +69,10 @@ export default function PrivacyPolicyPage() {
 
           <section style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '1.5rem' }}>
             <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0D2C33', margin: '0 0 0.75rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Lock size={18} style={{ color: '#0284C7' }} /> 3. Payment Processing via PhonePe Gateway
+              <Lock size={18} style={{ color: '#0284C7' }} /> 3. Payment Processing via Razorpay Gateway
             </h2>
             <p style={{ margin: 0, fontSize: '0.92rem' }}>
-              All online payments on <strong>vizeresin.com</strong> are securely processed via <strong>PhonePe Payment Gateway</strong> (an RBI-authorized digital payment aggregator). 
+              All online payments on <strong>vizeresin.com</strong> are securely processed via <strong>Razorpay Payment Gateway</strong> (an RBI-authorized digital payment aggregator). 
               <strong> VIZE Specialty Polymers does NOT store, process, or have access to your sensitive banking credentials, Credit/Debit card CVVs, or UPI PINs.</strong> 
               All payment transactions are encrypted using 256-bit bank-grade SSL / TLS security protocols complying with PCI-DSS Level 1 specifications.
             </p>
@@ -99,7 +99,7 @@ export default function PrivacyPolicyPage() {
             <p>We do not sell, rent, or trade your personal data. We disclose information only to certified partners necessary for order execution:</p>
             <ul style={{ paddingLeft: '1.5rem', margin: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <li><strong>Logistics Partners:</strong> Delhivery Surface Express and registered chemical freight carriers for physical shipment delivery and proof of delivery (POD).</li>
-              <li><strong>Payment Gateway:</strong> PhonePe India for transaction authorization, fraud validation, and refund processing.</li>
+              <li><strong>Payment Gateway:</strong> Razorpay Software Private Limited for transaction authorization, fraud validation, and refund processing.</li>
               <li><strong>Statutory Authorities:</strong> When required by Indian law, court order, or central tax authorities.</li>
             </ul>
           </section>

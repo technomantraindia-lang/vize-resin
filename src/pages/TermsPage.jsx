@@ -76,7 +76,7 @@ export default function TermsPage() {
             </p>
             <ul style={{ paddingLeft: '1.5rem', margin: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <li>Orders are billed with applicable Goods and Services Tax (GST 18%), and valid GST tax invoices containing your business GSTIN are generated upon order completion.</li>
-              <li>Payments are processed securely via <strong>PhonePe Payment Gateway</strong>, supporting UPI (PhonePe, Google Pay, Paytm, BHIM), Indian RuPay/Visa/MasterCard Debit &amp; Credit Cards, and NetBanking.</li>
+              <li>Payments are processed securely via <strong>Razorpay Payment Gateway</strong>, supporting UPI (PhonePe, Google Pay, Paytm, BHIM), Indian RuPay/Visa/MasterCard Debit &amp; Credit Cards, and NetBanking.</li>
               <li>We reserve the right to decline or cancel orders in cases of pricing typographical errors or product stock unavailability, in which case full refunds are issued.</li>
             </ul>
           </section>
@@ -86,7 +86,7 @@ export default function TermsPage() {
               4. Order Confirmation &amp; Fulfillment
             </h2>
             <p>
-              Upon successful payment authorization via PhonePe, an automated Order ID (e.g., #VZ-28222) is generated. Orders are dispatched from our central chemical warehouse via <strong>Delhivery Surface Express</strong> or registered heavy cargo freight carriers with live AWB tracking.
+              Upon successful payment authorization via Razorpay, an automated Order ID (e.g., #VZ-28222) is generated. Orders are dispatched from our central chemical warehouse via <strong>Delhivery Surface Express</strong> or registered heavy cargo freight carriers with live AWB tracking.
             </p>
           </section>
 

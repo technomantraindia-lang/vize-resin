@@ -37,7 +37,7 @@ export default function RefundPolicyPage() {
           </p>
           <div style={{ marginTop: '1.25rem', fontSize: '0.8rem', color: '#64748B', display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
             <span>Refund Settlement: <strong>5–7 Business Days</strong></span>
-            <span>Gateway: <strong>PhonePe Automated Reversal</strong></span>
+            <span>Gateway: <strong>Razorpay Automated Reversal</strong></span>
           </div>
         </div>
 
@@ -69,7 +69,7 @@ export default function RefundPolicyPage() {
                 <Clock size={18} /> Refund Speed
               </div>
               <p style={{ margin: 0, fontSize: '0.85rem', color: '#1E3A8A' }}>
-                Approved refunds are processed back to your original source (Bank / UPI / Card via PhonePe) within <strong>5–7 business days</strong>.
+                Approved refunds are processed back to your original source (Bank / UPI / Card via Razorpay) within <strong>5–7 business days</strong>.
               </p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export default function RefundPolicyPage() {
               You can cancel your order for a 100% full refund if your cancellation request is received prior to order dispatch:
             </p>
             <ul style={{ paddingLeft: '1.5rem', margin: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <li><strong>Before Dispatch:</strong> To cancel, email <a href="mailto:support@vizeresin.com" style={{ color: '#0D2C33', fontWeight: 600 }}>support@vizeresin.com</a> or WhatsApp our dispatch helpline with your <strong>Order ID (#VZ-...)</strong>. We will cancel the order immediately and trigger an automated refund via PhonePe.</li>
+              <li><strong>Before Dispatch:</strong> To cancel, email <a href="mailto:support@vizeresin.com" style={{ color: '#0D2C33', fontWeight: 600 }}>support@vizeresin.com</a> or WhatsApp our dispatch helpline with your <strong>Order ID (#VZ-...)</strong>. We will cancel the order immediately and trigger an automated refund via Razorpay.</li>
               <li><strong>After Dispatch:</strong> Once an order is assigned a Delhivery Surface Express AWB number and handed over to the cargo fleet, the shipment cannot be intercepted in transit.</li>
             </ul>
           </section>
@@ -119,7 +119,7 @@ export default function RefundPolicyPage() {
               4. Refund Processing Method &amp; Timelines
             </h2>
             <p>
-              All refunds are handled through <strong>PhonePe Payment Gateway's automated banking API</strong>:
+              All refunds are handled through <strong>Razorpay Payment Gateway's automated banking API</strong>:
             </p>
             <ul style={{ paddingLeft: '1.5rem', margin: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <li><strong>UPI Payments (PhonePe, GPay, Paytm):</strong> Credited directly back to your linked bank account within 24–48 banking hours.</li>

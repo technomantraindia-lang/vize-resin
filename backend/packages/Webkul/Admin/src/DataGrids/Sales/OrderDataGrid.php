@@ -31,6 +31,7 @@ class OrderDataGrid extends DataGrid
             ->select(
                 'orders.id',
                 DB::raw('GROUP_CONCAT('.DB::getTablePrefix().'order_payment.method SEPARATOR "|") as method'),
+                DB::raw('GROUP_CONCAT('.DB::getTablePrefix().'order_payment.method_title SEPARATOR "|") as method_title'),
                 'orders.increment_id',
                 'orders.base_grand_total',
                 'orders.created_at',
@@ -165,11 +166,25 @@ class OrderDataGrid extends DataGrid
             'label' => trans('admin::app.sales.orders.index.datagrid.pay-via'),
             'type' => 'string',
             'closure' => function ($row) {
-                return collect(explode('|', $row->method))
+                $titles = collect(explode('|', (string) $row->method))
                     ->map(fn ($method) => core()->getConfigData('sales.payment_methods.'.$method.'.title'))
                     ->filter()
-                    ->unique()
-                    ->join(', ');
+                    ->unique();
+
+                if ($titles->isEmpty() && ! empty($row->method_title)) {
+                    $titles = collect(explode('|', (string) $row->method_title))
+                        ->filter()
+                        ->unique();
+                }
+
+                if ($titles->isEmpty() && ! empty($row->method)) {
+                    $titles = collect(explode('|', (string) $row->method))
+                        ->map(fn ($method) => ucwords(str_replace('_', ' ', $method)))
+                        ->filter()
+                        ->unique();
+                }
+
+                return $titles->join(', ');
             },
         ]);
 

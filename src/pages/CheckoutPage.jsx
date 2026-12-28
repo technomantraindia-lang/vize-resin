@@ -35,6 +35,35 @@ const INDIAN_STATES = [
   'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu & Kashmir', 'Ladakh'
 ];
 
+const RAZORPAY_SCRIPT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve(false);
+      return;
+    }
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const existing = document.querySelector(`script[src="${RAZORPAY_SCRIPT_SRC}"]`);
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = RAZORPAY_SCRIPT_SRC;
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { cartItems, grandTotal, subtotal, discountAmount, shippingCost, clearCart } = useCart();
@@ -69,135 +98,162 @@ export default function CheckoutPage() {
   const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [orderSuccessData, setOrderSuccessData] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
-  const [sandboxPendingTx, setSandboxPendingTx] = useState(null);
-  const [activeSandboxModal, setActiveSandboxModal] = useState(null);
   const [trackingModalQuery, setTrackingModalQuery] = useState(null);
 
   // Delhivery Logistics Live Pincode State
   const [delhiveryCheck, setDelhiveryCheck] = useState(null);
   const [isCheckingPincode, setIsCheckingPincode] = useState(false);
 
-  // Helper: Complete Sandbox Simulation in Test Mode
-  const simulateSandboxSuccess = async (txnId) => {
-    setIsVerifyingPayment(true);
-    setErrorMessage('');
-    try {
-      const res = await fetchFromApi(`/api/vize/payment/phonepe/status/${txnId}?simulate=1`);
-      if (res && res.success && res.payment_status === 'PAID') {
-        clearCart();
-        const pendingStr = sessionStorage.getItem('vize_pending_order');
-        const pending = pendingStr ? JSON.parse(pendingStr) : {};
-        sessionStorage.removeItem('vize_pending_order');
+  // Preload official Razorpay Checkout script
+  useEffect(() => {
+    loadRazorpayScript();
+  }, []);
 
-        const confirmedOrder = {
-          orderId: res.increment_id,
-          grandTotal: res.grand_total,
-          carrier: res.carrier || 'Delhivery Surface Express',
-          delhiveryAwb: res.delhivery_awb,
-          delhiveryTrackUrl: res.delhivery_track_url,
-          estimatedDelivery: res.estimated_delivery,
-          shippingAddress: res.shipping_address || pending.shippingAddress || {},
-          customerName: pending.customerName || 'Valued Customer',
-          customerEmail: pending.customerEmail || '',
-          customerPhone: pending.customerPhone || '',
-          itemCount: pending.itemCount || 1,
-          paymentMethod: 'PhonePe UPI & Cards (Sandbox Verified)',
-          phonepeTxnId: res.phonepe_txn_id,
-        };
-
-        addOrder({
-          id: res.increment_id,
-          date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-          status: 'Processing',
-          statusStep: 1,
-          estimatedDelivery: res.estimated_delivery || '3-4 Business Days',
-          carrier: res.carrier || 'Delhivery Surface Express',
-          delhiveryAwb: res.delhivery_awb,
-          total: `₹${Number(res.grand_total).toLocaleString('en-IN')}`,
-          itemCount: pending.itemCount || 1,
-          items: pending.items || [],
-          shippingAddress: res.shipping_address || pending.shippingAddress || {},
-        });
-
-        setOrderSuccessData(confirmedOrder);
-        setSandboxPendingTx(null);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        setErrorMessage(res?.message || 'Payment simulation failed.');
-      }
-    } catch (e) {
-      console.error(e);
-      setErrorMessage('Payment simulation error.');
-    } finally {
-      setIsVerifyingPayment(false);
-    }
+  // Helper: report cancelled/failed Razorpay attempt (best-effort)
+  const recordRazorpayFailure = (razorpayOrderId, meta = {}) => {
+    fetchFromApi('/api/vize/payment/razorpay/failed', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        razorpay_order_id: razorpayOrderId,
+        razorpay_payment_id: meta.payment_id || null,
+        code: meta.code || null,
+        reason: meta.description || null,
+      }),
+    }).catch(() => {});
   };
 
-  // Handle Return from PhonePe Gateway (phonepe_status=check&txId=...)
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const statusParam = params.get('phonepe_status');
-    const txId = params.get('txId');
+  // Helper: open official Razorpay Drop-in Checkout modal
+  const openRazorpayCheckout = async (orderResponse, orderMeta) => {
+    const scriptReady = await loadRazorpayScript();
+    if (!scriptReady || !window.Razorpay) {
+      setIsSubmitting(false);
+      setErrorMessage('Could not load Razorpay Checkout. Please disable any ad-blocker or check your internet connection and try again.');
+      return;
+    }
 
-    if (statusParam === 'check' && txId) {
-      setIsVerifyingPayment(true);
-      const verifyPayment = async () => {
+    const rzp = orderResponse.razorpay;
+    const options = {
+      key: rzp.key_id,
+      amount: rzp.amount,
+      currency: rzp.currency || 'INR',
+      name: rzp.name || 'VIZE Specialty Polymers',
+      description: rzp.description || `Order #${orderResponse.increment_id}`,
+      image: '/main logo.png',
+      order_id: rzp.order_id,
+      prefill: rzp.prefill || {},
+      notes: {
+        order_id: orderResponse.increment_id,
+      },
+      theme: {
+        color: '#0D2C33',
+      },
+      modal: {
+        ondismiss: () => {
+          recordRazorpayFailure(rzp.order_id, {
+            code: 'DISMISSED',
+            description: 'Customer closed the Razorpay checkout modal.',
+          });
+          setIsSubmitting(false);
+          setErrorMessage('Payment was cancelled. Your cart items are still saved — you can retry payment anytime.');
+        },
+        escape: true,
+        confirm_close: true,
+      },
+      handler: async (paymentResponse) => {
+        setIsSubmitting(false);
+        setIsVerifyingPayment(true);
+        setErrorMessage('');
+
         try {
-          const res = await fetchFromApi(`/api/vize/payment/phonepe/status/${txId}`);
-          if (res && res.success && res.payment_status === 'PAID') {
+          const verifyRes = await fetchFromApi('/api/vize/payment/razorpay/verify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: JSON.stringify({
+              razorpay_order_id: paymentResponse.razorpay_order_id,
+              razorpay_payment_id: paymentResponse.razorpay_payment_id,
+              razorpay_signature: paymentResponse.razorpay_signature,
+            }),
+          });
+
+          if (verifyRes && verifyRes.success && verifyRes.payment_status === 'PAID') {
             clearCart();
-            const pendingStr = sessionStorage.getItem('vize_pending_order');
-            const pending = pendingStr ? JSON.parse(pendingStr) : {};
             sessionStorage.removeItem('vize_pending_order');
 
             const confirmedOrder = {
-              orderId: res.increment_id,
-              grandTotal: res.grand_total,
-              carrier: res.carrier || 'Delhivery Surface Express',
-              delhiveryAwb: res.delhivery_awb,
-              delhiveryTrackUrl: res.delhivery_track_url,
-              estimatedDelivery: res.estimated_delivery,
-              shippingAddress: res.shipping_address || pending.shippingAddress || {},
-              customerName: pending.customerName || 'Valued Customer',
-              customerEmail: pending.customerEmail || '',
-              customerPhone: pending.customerPhone || '',
-              itemCount: pending.itemCount || 1,
-              paymentMethod: 'PhonePe UPI & Cards (Verified)',
-              phonepeTxnId: res.phonepe_txn_id,
+              orderId: verifyRes.increment_id,
+              grandTotal: verifyRes.grand_total,
+              carrier: verifyRes.carrier || 'Delhivery Surface Express',
+              delhiveryAwb: verifyRes.delhivery_awb,
+              delhiveryTrackUrl: verifyRes.delhivery_track_url,
+              estimatedDelivery: verifyRes.estimated_delivery,
+              shippingAddress: verifyRes.shipping_address || orderMeta.shippingAddress || {},
+              customerName: orderMeta.customerName || 'Valued Customer',
+              customerEmail: orderMeta.customerEmail || '',
+              customerPhone: orderMeta.customerPhone || '',
+              itemCount: orderMeta.itemCount || 1,
+              paymentMethod: 'Razorpay (UPI / Cards / NetBanking)',
+              razorpayPaymentId: verifyRes.razorpay_payment_id,
             };
 
             addOrder({
-              id: res.increment_id,
+              id: verifyRes.increment_id,
               date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
               status: 'Processing',
               statusStep: 1,
-              estimatedDelivery: res.estimated_delivery || '3-4 Business Days',
-              carrier: res.carrier || 'Delhivery Surface Express',
-              delhiveryAwb: res.delhivery_awb,
-              total: `₹${Number(res.grand_total).toLocaleString('en-IN')}`,
-              itemCount: pending.itemCount || 1,
-              items: pending.items || [],
-              shippingAddress: res.shipping_address || pending.shippingAddress || {},
+              estimatedDelivery: verifyRes.estimated_delivery || '3-4 Business Days',
+              carrier: verifyRes.carrier || 'Delhivery Surface Express',
+              delhiveryAwb: verifyRes.delhivery_awb,
+              total: `₹${Number(verifyRes.grand_total).toLocaleString('en-IN')}`,
+              itemCount: orderMeta.itemCount || 1,
+              items: orderMeta.items || [],
+              shippingAddress: verifyRes.shipping_address || orderMeta.shippingAddress || {},
             });
 
             setOrderSuccessData(confirmedOrder);
             window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else if (res && res.payment_status === 'PENDING' && res.is_sandbox) {
-            setSandboxPendingTx(txId);
           } else {
-            setErrorMessage(res?.message || 'PhonePe payment was cancelled or could not be completed. Please try again.');
+            setErrorMessage(
+              verifyRes?.message ||
+                `Payment could not be verified. If amount was debited, please share Payment ID ${paymentResponse.razorpay_payment_id} with support.`
+            );
           }
-        } catch (e) {
-          console.error('Payment verification error:', e);
-          setErrorMessage('Could not verify PhonePe payment. If amount was debited, our priority dispatch desk will confirm your order.');
+        } catch (err) {
+          console.error('Razorpay verification error:', err);
+          setErrorMessage(
+            `Could not verify payment right now. If amount was debited, please contact support with Payment ID: ${paymentResponse.razorpay_payment_id}`
+          );
         } finally {
           setIsVerifyingPayment(false);
         }
-      };
+      },
+    };
 
-      verifyPayment();
+    try {
+      const rzpInstance = new window.Razorpay(options);
+      rzpInstance.on('payment.failed', (resp) => {
+        const err = resp?.error || {};
+        recordRazorpayFailure(rzp.order_id, {
+          payment_id: err.metadata?.payment_id,
+          code: err.code || 'PAYMENT_FAILED',
+          description: err.description || 'Payment failed at bank/gateway.',
+        });
+        setErrorMessage(err.description || 'Payment failed or was declined by your bank. Please try again.');
+        setIsSubmitting(false);
+      });
+      rzpInstance.open();
+    } catch (err) {
+      console.error('Razorpay modal open error:', err);
+      setErrorMessage('Could not open Razorpay payment window. Please try again.');
+      setIsSubmitting(false);
     }
-  }, [location.search]);
+  };
 
   // Live Delhivery Serviceability Check for Pincode
   useEffect(() => {
@@ -370,9 +426,9 @@ export default function CheckoutPage() {
           });
         }
 
-        // If PhonePe payment gateway redirect is required
-        if (res.requires_redirect && res.redirect_url) {
-          sessionStorage.setItem('vize_pending_order', JSON.stringify({
+        // If Razorpay online payment is required, open Razorpay Drop-in Checkout
+        if (res.requires_payment && res.payment_gateway === 'razorpay' && res.razorpay) {
+          const orderMeta = {
             orderId: res.increment_id,
             grandTotal: grandTotal,
             carrier: res.carrier || 'Delhivery Surface Express',
@@ -389,23 +445,9 @@ export default function CheckoutPage() {
               price: `₹${Number(item.price).toLocaleString('en-IN')}`,
               image: item.image || '/bucket.png',
             })),
-          }));
-
-          // In developer sandbox test mode, open Interactive Simulator Modal directly
-          if (res.is_sandbox) {
-            setIsSubmitting(false);
-            setActiveSandboxModal({
-              txId: res.transaction_id,
-              orderId: res.increment_id,
-              merchantId: res.merchant_id || 'PGTESTPAYUAT86',
-              amount: grandTotal,
-              redirectUrl: res.redirect_url,
-            });
-            return;
-          }
-
-          // In live production, redirect directly to PhonePe hosted checkout
-          window.location.href = res.redirect_url;
+          };
+          sessionStorage.setItem('vize_pending_order', JSON.stringify(orderMeta));
+          await openRazorpayCheckout(res, orderMeta);
           return;
         }
 
@@ -445,7 +487,7 @@ export default function CheckoutPage() {
           customerEmail: email,
           customerPhone: phone,
           itemCount: cartItems.length,
-          paymentMethod: paymentMethod === 'online' ? 'PhonePe UPI & Cards' : paymentMethod,
+          paymentMethod: paymentMethod === 'bank_wire' ? 'Advance RTGS / NEFT' : 'Razorpay (UPI / Cards / NetBanking)',
         });
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -461,7 +503,7 @@ export default function CheckoutPage() {
   };
 
   // =========================================================================
-  // VIEW: PHONEPE VERIFYING PAYMENT LOADER
+  // VIEW: RAZORPAY VERIFYING PAYMENT LOADER
   // =========================================================================
   if (isVerifyingPayment) {
     return (
@@ -474,19 +516,19 @@ export default function CheckoutPage() {
                 width: 50,
                 height: 50,
                 border: '4px solid #E2E8F0',
-                borderTopColor: '#5F259F',
+                borderTopColor: '#0D2C33',
                 borderRadius: '50%',
                 margin: '0 auto 1.5rem',
                 animation: 'vize-spin 0.8s linear infinite'
               }}
             />
             <h2 style={{ color: '#0D2C33', fontSize: '1.45rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-              Verifying PhonePe Payment...
+              Verifying Razorpay Payment...
             </h2>
             <p style={{ color: '#64748B', fontSize: '0.95rem', maxWidth: 460, margin: '0 auto 1.25rem', lineHeight: 1.5 }}>
-              Please do not reload, refresh, or hit the back button. We are securely validating your transaction with the PhonePe banking network.
+              Please do not reload, refresh, or hit the back button. We are securely validating your transaction with Razorpay.
             </p>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#5F259F', fontWeight: 600, background: '#F5F3FF', padding: '0.4rem 0.9rem', borderRadius: '20px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: '#0D2C33', fontWeight: 600, background: '#F1F5F9', padding: '0.4rem 0.9rem', borderRadius: '20px' }}>
               🔒 256-Bit Bank-Grade Encrypted Session
             </span>
           </div>
@@ -522,10 +564,10 @@ export default function CheckoutPage() {
             </p>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px', margin: '0.75rem auto 1.5rem' }}>
-              {orderSuccessData.phonepeTxnId && (
-                <div style={{ padding: '0.6rem 1rem', background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#5B21B6' }}>
+              {orderSuccessData.razorpayPaymentId && (
+                <div style={{ padding: '0.6rem 1rem', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#1E40AF' }}>
                   <CheckCircle2 size={16} />
-                  <span>PhonePe Ref: <strong style={{ fontFamily: 'monospace', letterSpacing: '0.5px' }}>{orderSuccessData.phonepeTxnId}</strong></span>
+                  <span>Razorpay Payment ID: <strong style={{ fontFamily: 'monospace', letterSpacing: '0.5px' }}>{orderSuccessData.razorpayPaymentId}</strong></span>
                 </div>
               )}
               {orderSuccessData.delhiveryAwb && (
@@ -656,40 +698,6 @@ export default function CheckoutPage() {
           <div className="vize-checkout-error-banner">
             <span>⚠️</span>
             <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {/* PhonePe Sandbox Simulation Card */}
-        {sandboxPendingTx && (
-          <div style={{ margin: '0 0 1.5rem', padding: '1.25rem 1.5rem', background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '14px', textAlign: 'left', boxShadow: '0 4px 12px rgba(245, 158, 11, 0.08)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400E', fontWeight: 700, fontSize: '0.98rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>🧪</span> PhonePe Sandbox Test Mode Active
-              </div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#FEF3C7', color: '#B45309', padding: '3px 8px', borderRadius: '6px', border: '1px solid #FDE68A' }}>
-                DEVELOPER SIMULATOR
-              </span>
-            </div>
-            <p style={{ fontSize: '0.85rem', color: '#78350F', margin: '0 0 14px', lineHeight: 1.5 }}>
-              Your order transaction <code style={{ background: '#FDE68A', padding: '2px 6px', borderRadius: '4px', fontFamily: 'monospace', fontWeight: 700 }}>{sandboxPendingTx}</code> is pending bank simulation. Because real UPI banking apps do not link to sandbox test merchants, click below to complete the test payment instantly:
-            </p>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => simulateSandboxSuccess(sandboxPendingTx)}
-                disabled={isVerifyingPayment}
-                style={{ padding: '9px 20px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', boxShadow: '0 2px 6px rgba(22, 163, 74, 0.3)' }}
-              >
-                {isVerifyingPayment ? 'Verifying...' : '✓ Complete Test Payment & Confirm Order (₹0 Charged)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setSandboxPendingTx(null); setErrorMessage(''); }}
-                style={{ padding: '8px 14px', background: '#fff', color: '#6B7280', border: '1px solid #D1D5DB', borderRadius: '8px', fontSize: '0.82rem', cursor: 'pointer' }}
-              >
-                Dismiss
-              </button>
-            </div>
           </div>
         )}
 
@@ -1043,7 +1051,7 @@ export default function CheckoutPage() {
                         <span className="vize-checkout-pay-badge">FASTEST</span>
                       </div>
                       <p className="vize-checkout-pay-desc">
-                        Instant automated payment verification for priority same-day pallet dispatch.
+                        Secured by <strong>Razorpay</strong>. Instant automated payment verification for priority same-day pallet dispatch.
                       </p>
                     </div>
                   </label>
@@ -1165,8 +1173,10 @@ export default function CheckoutPage() {
                   <Lock size={16} />
                   <span>
                     {isSubmitting
-                      ? 'Dispatching Order to Warehouse...'
-                      : `Place Order & Dispatch Request (₹${Number(grandTotal).toLocaleString('en-IN')})`}
+                      ? 'Initiating Secure Payment...'
+                      : paymentMethod === 'online'
+                        ? `Pay Securely with Razorpay (₹${Number(grandTotal).toLocaleString('en-IN')})`
+                        : `Place Order & Dispatch Request (₹${Number(grandTotal).toLocaleString('en-IN')})`}
                   </span>
                   {!isSubmitting && <ArrowRight size={16} />}
                 </button>
@@ -1187,132 +1197,6 @@ export default function CheckoutPage() {
 
           </div>
         </form>
-
-        {/* Interactive PhonePe Sandbox Simulator Modal */}
-        {activeSandboxModal && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-            <div style={{ background: '#fff', borderRadius: '16px', maxWidth: '520px', width: '100%', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
-              {/* Modal Header */}
-              <div style={{ background: 'linear-gradient(135deg, #5F259F 0%, #3B1266 100%)', color: '#fff', padding: '1.25rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.15rem' }}>
-                    पे
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '1.02rem', letterSpacing: '0.3px' }}>PhonePe Payment Gateway</div>
-                    <div style={{ fontSize: '0.72rem', color: '#E9D5FF', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: '#4ADE80' }}></span>
-                      Developer Sandbox Simulator Active
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveSandboxModal(null)}
-                  style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.8)', fontSize: '1.3rem', cursor: 'pointer', padding: '4px' }}
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Modal Content */}
-              <div style={{ padding: '1.5rem' }}>
-                {/* Order Info Card */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.82rem', color: '#64748B' }}>
-                    <span>Order Reference</span>
-                    <strong style={{ color: '#0F172A', fontFamily: 'monospace' }}>#{activeSandboxModal.orderId}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.82rem', color: '#64748B' }}>
-                    <span>Merchant MID</span>
-                    <span style={{ color: '#0F172A', fontFamily: 'monospace', fontSize: '0.78rem' }}>{activeSandboxModal.merchantId}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px dashed #CBD5E1', fontSize: '0.95rem', fontWeight: 700 }}>
-                    <span style={{ color: '#334155' }}>Total Amount</span>
-                    <span style={{ color: '#5F259F', fontSize: '1.15rem' }}>₹{Number(activeSandboxModal.amount).toLocaleString('en-IN')}</span>
-                  </div>
-                </div>
-
-                <div style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-                  Select a test simulation option below to verify checkout, automated Delhivery logistics manifest, and customer tax receipt:
-                </div>
-
-                {/* Action Buttons */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const tx = activeSandboxModal.txId;
-                      setActiveSandboxModal(null);
-                      simulateSandboxSuccess(tx);
-                    }}
-                    disabled={isVerifyingPayment}
-                    style={{
-                      padding: '12px 18px',
-                      background: 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '10px',
-                      fontWeight: 700,
-                      fontSize: '0.92rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
-                    }}
-                  >
-                    <CheckCircle2 size={18} />
-                    <span>✓ Simulate Payment SUCCESS (Instant ₹0 Test)</span>
-                  </button>
-
-                  <a
-                    href={activeSandboxModal.redirectUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      padding: '10px 18px',
-                      background: '#F1F5F9',
-                      color: '#334155',
-                      border: '1px solid #CBD5E1',
-                      borderRadius: '10px',
-                      fontWeight: 600,
-                      fontSize: '0.85rem',
-                      textDecoration: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    <span>Open Official Mercury UAT Page ↗</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSandboxModal(null);
-                      setErrorMessage('Simulated payment was cancelled.');
-                    }}
-                    style={{
-                      padding: '8px 18px',
-                      background: 'transparent',
-                      color: '#DC2626',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Simulate Payment Cancel / Decline
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
 
       {/* Live Delhivery Tracking Modal */}

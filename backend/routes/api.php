@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\RazorpayPaymentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -1825,6 +1826,29 @@ Route::prefix('vize')->group(function () {
             $grandTotal = (float) $request->input('grand_total', ($subtotal - $discount + $shipping));
             $orderNotes = $request->input('order_notes', '');
 
+            if (! is_finite($grandTotal) || $grandTotal < 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid order total.',
+                ], 422);
+            }
+
+            if ($paymentMethod === 'online') {
+                if (! RazorpayPaymentController::hasCredentials()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Online payment gateway is currently unavailable. Please choose RTGS/NEFT or contact support.',
+                    ], 500);
+                }
+
+                if ($grandTotal < 1) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Online payment amount must be at least ₹1.',
+                    ], 422);
+                }
+            }
+
             // 1. Resolve Customer
             $customer = null;
             if (!empty($customerId) && is_numeric($customerId)) {
@@ -1919,6 +1943,29 @@ Route::prefix('vize')->group(function () {
                 $totalQty += (int) ($it['quantity'] ?? 1);
             }
 
+            // 3b. If Online Payment selected -> Create Razorpay Order before committing DB order
+            $rzpOrderData = null;
+            $amountPaise = (int) round($grandTotal * 100);
+            if ($paymentMethod === 'online') {
+                try {
+                    $rzpOrderData = RazorpayPaymentController::createOrder(
+                        $orderIncrementId,
+                        $amountPaise,
+                        [
+                            'increment_id' => $orderIncrementId,
+                            'customer_email' => (string) ($customer ? $customer->email : ($customerEmail ?: '')),
+                            'customer_name' => trim($firstName . ' ' . $lastName),
+                        ]
+                    );
+                } catch (\Throwable $rzpErr) {
+                    report($rzpErr);
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Could not initiate Razorpay checkout. Please try again shortly.',
+                    ], 502);
+                }
+            }
+
             // 4. Create Order in Database
             $initialStatus = ($paymentMethod === 'online') ? 'pending_payment' : 'processing';
             $orderId = DB::table('orders')->insertGetId([
@@ -1997,8 +2044,42 @@ Route::prefix('vize')->group(function () {
                 'updated_at'      => now(),
             ]);
 
-            // 7. Clear active cart for customer
-            if ($customer) {
+            // 7. Record order payment metadata; clear active cart only for offline orders
+            //    (online Razorpay orders clear the cart once payment is verified).
+            if (Schema::hasTable('order_payment')) {
+                if ($paymentMethod === 'online' && $rzpOrderData) {
+                    DB::table('order_payment')->insert([
+                        'order_id'     => $orderId,
+                        'method'       => 'razorpay',
+                        'method_title' => 'Razorpay (UPI / Cards / NetBanking)',
+                        'additional'   => json_encode([
+                            'razorpay_order_id' => $rzpOrderData['id'],
+                            'amount_paise'      => $rzpOrderData['amount'],
+                            'currency'          => $rzpOrderData['currency'],
+                            'status'            => 'initiated',
+                            'environment'       => RazorpayPaymentController::isLiveMode() ? 'live' : 'test',
+                        ]),
+                        'created_at'   => now(),
+                        'updated_at'   => now(),
+                    ]);
+                } else {
+                    DB::table('order_payment')->insert([
+                        'order_id'     => $orderId,
+                        'method'       => $paymentMethod === 'bank_wire' ? 'bank_wire' : $paymentMethod,
+                        'method_title' => $paymentMethod === 'bank_wire'
+                            ? 'Advance RTGS / NEFT Bank Transfer'
+                            : ucwords(str_replace('_', ' ', $paymentMethod)),
+                        'additional'   => json_encode([
+                            'status' => 'pending_confirmation',
+                            'notes'  => $orderNotes,
+                        ]),
+                        'created_at'   => now(),
+                        'updated_at'   => now(),
+                    ]);
+                }
+            }
+
+            if ($paymentMethod !== 'online' && $customer) {
                 $activeCart = DB::table('cart')->where('customer_id', $customer->id)->where('is_active', 1)->first();
                 if ($activeCart) {
                     DB::table('cart_items')->where('cart_id', $activeCart->id)->delete();
@@ -2012,90 +2093,33 @@ Route::prefix('vize')->group(function () {
                 }
             }
 
-            // 8. If Online Payment selected -> Connect to PhonePe Gateway
-            if ($paymentMethod === 'online') {
-                $merchantId = env('PHONEPE_MERCHANT_ID', 'PGTESTPAYUAT86');
-                $saltKey = env('PHONEPE_SALT_KEY', '96434309-7796-489d-8924-ab56988a6076');
-                $saltIndex = env('PHONEPE_SALT_INDEX', '1');
-                $phonepeEnv = env('PHONEPE_ENV', 'uat');
-                $baseUrl = ($phonepeEnv === 'production')
-                    ? 'https://api.phonepe.com/apis/hermes'
-                    : 'https://api-preprod.phonepe.com/apis/pg-sandbox';
-
-                $txId = 'TXN_' . $orderIncrementId . '_' . time();
-
-                if (Schema::hasTable('order_payment')) {
-                    DB::table('order_payment')->insert([
-                        'order_id'     => $orderId,
-                        'method'       => 'phonepe',
-                        'method_title' => 'PhonePe UPI / Cards / NetBanking',
-                        'additional'   => json_encode([
-                            'transaction_id' => $txId,
-                            'status'         => 'initiated',
-                            'environment'    => $phonepeEnv,
-                        ]),
-                        'created_at'   => now(),
-                        'updated_at'   => now(),
-                    ]);
-                }
-
-                $redirectUrl = env('PHONEPE_REDIRECT_URL', 'http://localhost:5173/checkout');
-                $redirectUrl .= '?phonepe_status=check&txId=' . $txId . '&orderId=' . $orderIncrementId;
-
-                $phonepePayload = [
-                    'merchantId'            => $merchantId,
-                    'merchantTransactionId' => $txId,
-                    'merchantUserId'        => 'CUST_' . ($customer ? $customer->id : 'GUEST_' . rand(1000, 9999)),
-                    'amount'                => (int) round($grandTotal * 100), // in paise
-                    'redirectUrl'           => $redirectUrl,
-                    'redirectMode'          => 'REDIRECT',
-                    'callbackUrl'           => 'http://127.0.0.1:8000/api/vize/payment/phonepe/callback',
-                    'paymentInstrument'     => [
-                        'type' => 'PAY_PAGE'
-                    ]
-                ];
-
-                $base64Payload = base64_encode(json_encode($phonepePayload));
-                $stringToHash = $base64Payload . '/pg/v1/pay' . $saltKey;
-                $sha256 = hash('sha256', $stringToHash);
-                $xVerify = $sha256 . '###' . $saltIndex;
-
-                $ch = curl_init($baseUrl . '/pg/v1/pay');
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_POST, true);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['request' => $base64Payload]));
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-                curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                    'Content-Type: application/json',
-                    'X-VERIFY: ' . $xVerify,
-                    'Accept: application/json'
+            // 8. If Online Payment selected -> Return Razorpay Checkout payload (public Key ID only)
+            if ($paymentMethod === 'online' && $rzpOrderData) {
+                return response()->json([
+                    'success'            => true,
+                    'requires_payment'   => true,
+                    'payment_gateway'    => 'razorpay',
+                    'razorpay'           => [
+                        'key_id'      => (string) config('services.razorpay.key_id'),
+                        'order_id'    => $rzpOrderData['id'],
+                        'amount'      => $rzpOrderData['amount'],
+                        'currency'    => $rzpOrderData['currency'],
+                        'name'        => (string) config('services.razorpay.merchant_name', 'VIZE Specialty Polymers'),
+                        'description' => 'Order #' . $orderIncrementId,
+                        'prefill'     => [
+                            'name'    => trim($firstName . ' ' . $lastName),
+                            'email'   => (string) ($customer ? $customer->email : ($customerEmail ?: '')),
+                            'contact' => (string) ($shippingAddress['phone'] ?? $phone ?? ($customer->phone ?? '')),
+                        ],
+                    ],
+                    'order_id'           => $orderId,
+                    'increment_id'       => $orderIncrementId,
+                    'grand_total'        => $grandTotal,
+                    'carrier'            => 'Delhivery Surface Express',
+                    'estimated_delivery' => now()->addDays(4)->format('d M Y'),
+                    'saved_address'      => $savedAddressData,
+                    'message'            => 'Opening Razorpay Secure Checkout...',
                 ]);
-
-                $pgResponse = curl_exec($ch);
-                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-
-                $decodedPg = json_decode($pgResponse, true);
-
-                if ($httpCode === 200 && !empty($decodedPg['success']) && !empty($decodedPg['data']['instrumentResponse']['redirectInfo']['url'])) {
-                    return response()->json([
-                        'success'           => true,
-                        'requires_redirect' => true,
-                        'is_sandbox'        => ($phonepeEnv !== 'production'),
-                        'payment_gateway'   => 'phonepe',
-                        'merchant_id'       => $merchantId,
-                        'redirect_url'      => $decodedPg['data']['instrumentResponse']['redirectInfo']['url'],
-                        'transaction_id'    => $txId,
-                        'order_id'          => $orderId,
-                        'increment_id'      => $orderIncrementId,
-                        'grand_total'       => $grandTotal,
-                        'carrier'           => 'Delhivery Surface Express',
-                        'estimated_delivery'=> now()->addDays(4)->format('d M Y'),
-                        'saved_address'     => $savedAddressData,
-                        'message'           => 'Redirecting to PhonePe Secure Gateway...'
-                    ]);
-                }
             }
 
             return response()->json([
@@ -2115,7 +2139,12 @@ Route::prefix('vize')->group(function () {
         }
     });
 
-    // 23. PhonePe Status Verification & Auto-Dispatch Manifesting Endpoint
+    // 22b. Razorpay Checkout Verification, Failure & Webhook Endpoints
+    Route::post('/payment/razorpay/verify', [RazorpayPaymentController::class, 'verify']);
+    Route::post('/payment/razorpay/failed', [RazorpayPaymentController::class, 'failed']);
+    Route::post('/payment/razorpay/webhook', [RazorpayPaymentController::class, 'webhook']);
+
+    // 23. PhonePe Status Verification & Auto-Dispatch Manifesting Endpoint (Legacy)
     Route::get('/payment/phonepe/status/{txId}', function (Request $request, $txId) {
         try {
             $merchantId = env('PHONEPE_MERCHANT_ID', 'PGTESTPAYUAT86');
@@ -2165,7 +2194,7 @@ Route::prefix('vize')->group(function () {
                 return response()->json(['success' => false, 'message' => 'Associated order not found for this transaction.'], 404);
             }
 
-            $isSimulated = ($phonepeEnv !== 'production' && ($request->query('simulate') === '1' || $request->query('simulate') === 'success'));
+            $isSimulated = (app()->isLocal() && $phonepeEnv !== 'production' && ($request->query('simulate') === '1' || $request->query('simulate') === 'success'));
             $isSuccess = $isSimulated || (!empty($data['success']) && ($data['code'] === 'PAYMENT_SUCCESS'));
             $isPending = !$isSimulated && (!empty($data['code']) && $data['code'] === 'PAYMENT_PENDING');
 

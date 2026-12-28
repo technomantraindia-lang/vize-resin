@@ -88,7 +88,7 @@ export default function Footer() {
               <Link to="/contact" className="footer-nav-link">Contact Us</Link>
             </div>
 
-            {/* Group 3: Policies & Compliance (PhonePe Mandatory) */}
+            {/* Group 3: Policies & Compliance (Payment Gateway Mandatory) */}
             <div className="footer-nav-group">
               <span className="footer-group-heading">Policies &amp; Legal</span>
               <Link to="/privacy-policy" className="footer-nav-link footer-policy-highlight">Privacy Policy</Link>

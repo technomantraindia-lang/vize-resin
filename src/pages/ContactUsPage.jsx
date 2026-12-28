@@ -55,7 +55,7 @@ const CORPORATE_CENTERS = [
     company: 'VIZE Specialty Polymers',
     address: 'GST Registered • B2B Input Tax Credit Available • 256-Bit SSL Secured',
     email: 'contact@vizeresin.com',
-    services: '18% GST Invoicing • Chemical TDS/MSDS Support • PhonePe Verified Merchant'
+    services: '18% GST Invoicing • Chemical TDS/MSDS Support • Razorpay Verified Merchant'
   }
 ];
 
