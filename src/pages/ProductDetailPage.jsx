@@ -81,7 +81,7 @@ export default function ProductDetailPage() {
       const rawImages = cleanDbImages.length > 0 ? cleanDbImages : fallbackImages;
       const mergedImages = rawImages.map(resolveImageUrl);
 
-      const basePriceNum = Number(dbProduct.basePrice ?? dbProduct.base_price ?? presetMatch?.basePrice ?? 6264);
+      const basePriceNum = Number(dbProduct.basePrice ?? dbProduct.base_price ?? presetMatch?.basePrice ?? 1);
       const packQtyStr = dbProduct.packQty || dbProduct.pack_qty || presetMatch?.packQty || '15 KG';
       const coverageStr = dbProduct.coverage || presetMatch?.coverage || (dbProduct.sqftCoverage ? `~${dbProduct.sqftCoverage} sq.ft` : '~100 sq.ft');
 

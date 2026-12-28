@@ -34,7 +34,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Water-Clear Deep Casting Epoxy',
     tagline: 'Best for river tables, live-edge slab furniture and crystal encapsulation (3:1 mix ratio).',
     category: 'Casting & Art',
-    price: '₹9,840',
+    price: '₹1',
     image: '/rasin-product/Vize Cast Max.png',
     link: '/product/vize-cast-max',
     keywords: [
@@ -60,7 +60,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Massive Depth Slab Casting Epoxy',
     tagline: 'Designed for single continuous 100mm pours with ultra-low thermal heat buildup and zero shrinkage.',
     category: 'Casting & Art',
-    price: '₹9,840',
+    price: '₹1',
     image: '/rasin-product/Vize Cast Max.png',
     link: '/product/vize-cast-max',
     keywords: [
@@ -79,7 +79,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'High-Gloss Protective Topcoat & Art Epoxy',
     tagline: 'High-dome surface tension formula for epoxy artwork, countertops, canvas paintings, geodes and coasters.',
     category: 'Casting & Art',
-    price: '₹9,570',
+    price: '₹1',
     image: '/rasin-product/Vize Art Max.png',
     link: '/product/vize-art-max',
     keywords: [
@@ -107,7 +107,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'High-Penetration Concrete Primer & Sealer',
     tagline: 'Deep capillary penetration that seals concrete pores, stops pinhole outgassing and guarantees permanent bond.',
     category: 'Flooring Resins',
-    price: '₹6,264',
+    price: '₹1',
     image: '/rasin-product/Vize PrimeX.png',
     link: '/product/vize-primex',
     keywords: [
@@ -134,7 +134,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: '3-Part Heavy-Duty Epoxy / Mortar Screed',
     tagline: 'High-compressive mortar engineered for heavy forklift loads, industrial facilities and floor leveling.',
     category: 'Flooring Resins',
-    price: '₹3,200',
+    price: '₹1',
     image: '/rasin-product/Vize Screed Max.png',
     link: '/product/vize-screed-max',
     keywords: [
@@ -164,7 +164,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'UV-Aliphatic Stone Carpet Matrix',
     tagline: 'Binds natural quartz pebbles into a seamless, free-draining permeable exterior paving with zero yellowing.',
     category: 'Flooring Resins',
-    price: '₹4,899',
+    price: '₹1',
     image: '/rasin-product/Vize RockHard.png',
     link: '/product/vize-rockhard',
     keywords: [
@@ -191,7 +191,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'High-Gloss 3D Flow Metallic Epoxy',
     tagline: 'Flowable pigment formula creating liquid copper, petrol teal and gold veined floors for luxury commercial spaces.',
     category: 'Flooring Resins',
-    price: '₹6,167',
+    price: '₹1',
     image: '/rasin-product/Vize EpoWrap.png',
     link: '/product/vize-epowrap',
     keywords: [
@@ -216,7 +216,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Slow-Curing Designer Metallic Epoxy',
     tagline: 'Extended pot life formula for detailed artistic patterns, swirls and vein effects.',
     category: 'Flooring Resins',
-    price: '₹9,570',
+    price: '₹1',
     image: '/rasin-product/Vize EpoWrap Pro.png',
     link: '/product/vize-epowrap-pro',
     keywords: [
@@ -234,7 +234,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: '3:1 Super Clearcoat Epoxy Resin',
     tagline: 'Super clear formula for final glossy topcoat with self-leveling and UV resistance.',
     category: 'Flooring Resins',
-    price: '₹9,840',
+    price: '₹1',
     image: '/rasin-product/Vize EpoWrap Max.png',
     link: '/product/vize-epowrap-max',
     keywords: [
@@ -254,7 +254,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Ultra-Fast 2-Part Aliphatic Polyaspartic',
     tagline: '2–4 hour rapid handover topcoat with 100% UV immunity, hot-tire pickup resistance and extreme exterior durability.',
     category: 'Protective Coatings',
-    price: '₹6,299',
+    price: '₹1',
     image: '/rasin-product/Vize Aspartic Max.png',
     link: '/product/vize-aspartic-max',
     keywords: [
@@ -276,7 +276,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Advanced 3:1 Urethane Top Coat',
     tagline: 'Professional grade high-gloss urethane topcoat with extreme chemical resistance and approx. 400 sq.ft coverage.',
     category: 'Protective Coatings',
-    price: '₹4,437',
+    price: '₹1',
     image: '/rasin-product/Vize Urethane Max.png',
     link: '/product/vize-urethane-max',
     keywords: [
@@ -301,7 +301,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Professional Nano Silicon Hydrophobic Coating',
     tagline: 'Advanced hydrophobic nano protection for superior surface defense, scratch resistance and deep gloss.',
     category: 'Finishing Compounds',
-    price: '₹3,500',
+    price: '₹1',
     image: '/rasin-product/Vize Nano.png',
     link: '/product/vize-nano',
     keywords: [
@@ -325,7 +325,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Air Bubble De-aeration Roller',
     tagline: 'Essential tool to release trapped air bubbles from self-leveling epoxy and resin screeds during pour.',
     category: 'Application Tools',
-    price: '₹1,450',
+    price: '₹1',
     image: '/tools-banner-bg.png',
     link: '/workshop',
     keywords: [
@@ -363,7 +363,7 @@ const EXTENDED_SEARCH_ITEMS = [
     subtitle: 'Streak-Free Part A & B Mixing Rod',
     tagline: 'High-shear spiral paddle preventing unmixed pocket swirls in multi-component epoxy resins.',
     category: 'Application Tools',
-    price: '₹850',
+    price: '₹1',
     image: '/tools-machinery.png',
     link: '/workshop',
     keywords: [

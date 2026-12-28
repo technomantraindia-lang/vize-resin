@@ -111,7 +111,7 @@ const KIT_PRODUCT = {
   name: 'Resin Notch Trowel Start Up Kit',
   brand: 'VIZE Professional Tooling',
   category: 'Application Equipment',
-  price: 9500,
+  price: 1,
   currency: '₹',
   images: [
     '/tools/Dual-notch stainless steel trowel set-2.png',
@@ -125,7 +125,7 @@ const KIT_PRODUCT = {
     {
       id: 'complete-kit',
       label: 'Complete 6-Group Kit (Courier Included)',
-      price: 9500,
+      price: 1,
       weightKg: 5.5
     }
   ]
@@ -505,7 +505,7 @@ export default function WorkshopPage() {
                   </span>
                   <h3 className="vize-ws-kit-name">Resin Notch Trowel Start Up Kit</h3>
                   <div className="vize-ws-kit-price-row">
-                    <span className="vize-ws-kit-price">₹9,500</span>
+                    <span className="vize-ws-kit-price">₹1</span>
                     <span className="vize-ws-kit-courier-badge">
                       <Truck size={14} />
                       <span>Courier included</span>
@@ -752,7 +752,7 @@ export default function WorkshopPage() {
                             </option>
                           ))}
                           <option value="Resin Notch Trowel Start Up Kit">
-                            Resin Notch Trowel Start Up Kit (₹9,500 Full Tool Set)
+                            Resin Notch Trowel Start Up Kit (₹1 Full Tool Set)
                           </option>
                           <option value="General Workshop Guidance">
                             General Workshop & Career Guidance

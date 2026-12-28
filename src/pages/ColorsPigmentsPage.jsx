@@ -150,11 +150,11 @@ export default function ColorsPigmentsPage() {
                         </div>
                       </td>
                       <td className="td-price td-500g">
-                        <span className="vize-pgm-price">₹513.00</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(500 g)</span>
                       </td>
                       <td className="td-price td-1kg">
-                        <span className="vize-pgm-price">₹1,026.00</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(1 kg)</span>
                       </td>
                       <td className="td-status">
@@ -173,11 +173,11 @@ export default function ColorsPigmentsPage() {
                         </div>
                       </td>
                       <td className="td-price td-500g">
-                        <span className="vize-pgm-price">₹769.95</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(500 g)</span>
                       </td>
                       <td className="td-price td-1kg">
-                        <span className="vize-pgm-price">₹1,539.90</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(1 kg)</span>
                       </td>
                       <td className="td-status">
@@ -196,11 +196,11 @@ export default function ColorsPigmentsPage() {
                         </div>
                       </td>
                       <td className="td-price td-500g">
-                        <span className="vize-pgm-price">₹855.00</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(500 g)</span>
                       </td>
                       <td className="td-price td-1kg">
-                        <span className="vize-pgm-price">₹1,711.00</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(1 kg)</span>
                       </td>
                       <td className="td-status">
@@ -219,11 +219,11 @@ export default function ColorsPigmentsPage() {
                         </div>
                       </td>
                       <td className="td-price td-500g">
-                        <span className="vize-pgm-price">₹1,568.40</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(500 g)</span>
                       </td>
                       <td className="td-price td-1kg">
-                        <span className="vize-pgm-price">₹3,079.80</span>
+                        <span className="vize-pgm-price">₹1.00</span>
                         <span className="vize-pgm-weight">(1 kg)</span>
                       </td>
                       <td className="td-status">

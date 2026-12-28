@@ -28,7 +28,7 @@ const RECOMMENDED_ADDONS = [
     id: 'addon-scale',
     name: 'Precision Digital Mixing Scale (0.1g)',
     category: 'Essential Tool',
-    price: 899,
+    price: 1,
     image: '/bucket.png',
     tag: 'Must Have for Ratio'
   },
@@ -36,7 +36,7 @@ const RECOMMENDED_ADDONS = [
     id: 'addon-pigment-pack',
     name: 'Signature Metallic 6-Color Pigment Sampler',
     category: 'Color Pack',
-    price: 1250,
+    price: 1,
     image: '/colors/Petrol Teal.png',
     tag: 'Popular Addon'
   },
@@ -44,7 +44,7 @@ const RECOMMENDED_ADDONS = [
     id: 'addon-bubble-torch',
     name: 'Industrial Heat Air Demolding Torch',
     category: 'Application Tool',
-    price: 1450,
+    price: 1,
     image: '/cat-casting.jpg',
     tag: 'Anti-Bubble'
   }

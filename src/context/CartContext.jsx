@@ -5,8 +5,8 @@ import { fetchFromApi } from '../utils/api';
 const CartContext = createContext();
 
 const STORAGE_KEY = 'vize_cart_items_v1';
-const FREE_SHIPPING_THRESHOLD = 5000;
-const STANDARD_SHIPPING_RATE = 250;
+const FREE_SHIPPING_THRESHOLD = 0;
+const STANDARD_SHIPPING_RATE = 0;
 
 const VALID_COUPONS = {
   VIZE10: { code: 'VIZE10', discountPercent: 10, description: '10% OFF Speciality Polymers' },
@@ -23,6 +23,8 @@ export function CartProvider({ children }) {
         if (Array.isArray(parsed)) {
           return parsed.map((item) => ({
             ...item,
+            price: 1,
+            size: item.size ? { ...item.size, price: 1 } : item.size,
             taxRate: (item.taxRate !== undefined && item.taxRate !== null)
               ? Number(item.taxRate)
               : ((item.tax_rate !== undefined && item.tax_rate !== null) ? Number(item.tax_rate) : 18)
@@ -89,7 +91,7 @@ export function CartProvider({ children }) {
 
   // Add Item to Cart
   const addToCart = (product, size, color, quantity = 1, openDrawerAfter = true) => {
-    const sizeObj = size || product.sizes?.[0] || { id: 'std', label: 'Standard Kit', price: product.price || 1499 };
+    const sizeObj = size || product.sizes?.[0] || { id: 'std', label: 'Standard Kit', price: product.price || 1 };
     const colorObj = color || { id: 'default', name: 'Standard Clear / Opaque', image: product.images?.[0] || '/bucket.png' };
     
     const cartItemId = `${product.id}-${sizeObj.id}-${colorObj.id}`;
@@ -311,15 +313,16 @@ export function CartProvider({ children }) {
     }
 
     const savingsPerUnit = Math.round((item.price * pct) / 100);
-    const discountedPrice = Math.max(0, item.price - savingsPerUnit);
-    const totalSavings = savingsPerUnit * item.quantity;
+    const discountedPrice = Math.max(1, item.price - savingsPerUnit);
+    const effectiveSavings = Math.max(0, item.price - discountedPrice);
+    const totalSavings = effectiveSavings * item.quantity;
 
     return {
-      hasDiscount: true,
+      hasDiscount: effectiveSavings > 0,
       discountPercent: pct,
       originalPrice: item.price,
       discountedPrice,
-      savingsPerUnit,
+      savingsPerUnit: effectiveSavings,
       totalSavings,
       offerTitle: offer.title,
       offerBadge: offer.badge,

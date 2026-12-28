@@ -71,7 +71,7 @@ const CASTING_PRODUCTS = [
     name: 'Vize Cast Max',
     tagline: 'Reliable 3:1 deep pour performance for stunning table tops.',
     image: '/vize-table-top/06-vize-cast-bucket.png',
-    price: '₹9,840',
+    price: '₹1',
     badge: 'Deep Pour Master',
     specs: '12 KG Pack • 3:1 Ratio • ₹820/KG • 24h Cure',
     link: '/product/vize-cast-max'
@@ -81,7 +81,7 @@ const CASTING_PRODUCTS = [
     name: 'Vize EpoWrap Max UV',
     tagline: 'Super clear 3:1 slow-cure formula for deep pours and clearcoats.',
     image: '/vize-table-top/07-vize-supercast-bucket.png',
-    price: '₹9,840',
+    price: '₹1',
     badge: 'Crystal Clear UV',
     specs: '12 KG Pack • 3:1 Ratio • ₹820/KG • Non-Yellowing',
     link: '/product/vize-epowrap-max'
@@ -91,7 +91,7 @@ const CASTING_PRODUCTS = [
     name: 'Vize Coat Max',
     tagline: 'Protective topcoat & art finish for scratch-proof table tops.',
     image: '/vize-table-top/08-vize-maxart-bucket.png',
-    price: '₹9,570',
+    price: '₹1',
     badge: 'Mirror Gloss Coat',
     specs: '12 KG Pack • 2:1 Ratio • ₹797/KG • High Dome',
     link: '/product/vize-art-max'

@@ -9,13 +9,13 @@
             {
                 "id": "500g",
                 "label": "500 Grams",
-                "price": 513,
+                "price": 1,
                 "weight": "500g"
             },
             {
                 "id": "1kg",
                 "label": "1 Kilogram",
-                "price": 1026,
+                "price": 1,
                 "weight": "1kg"
             }
         ],
@@ -86,13 +86,13 @@
             {
                 "id": "500g",
                 "label": "500 Grams",
-                "price": 1568.4,
+                "price": 1,
                 "weight": "500g"
             },
             {
                 "id": "1kg",
                 "label": "1 Kilogram",
-                "price": 3079.8,
+                "price": 1,
                 "weight": "1kg"
             }
         ],
@@ -172,13 +172,13 @@
             {
                 "id": "500g",
                 "label": "500 Grams",
-                "price": 769.95,
+                "price": 1,
                 "weight": "500g"
             },
             {
                 "id": "1kg",
                 "label": "1 Kilogram",
-                "price": 1539.9,
+                "price": 1,
                 "weight": "1kg"
             }
         ],
@@ -253,24 +253,24 @@
         "name": "Granual Epoxy",
         "slug": "granual-epoxy",
         "badge": "GRANUAL EPOXY SYSTEM",
-        "subtitle": "Textured \u2022 Durable \u2022 Decorative multi-blend vinyl polymer flakes broadcast into 100% solids epoxy for slip-resistant floors.",
+        "subtitle": "Textured • Durable • Decorative multi-blend vinyl polymer flakes broadcast into 100% solids epoxy for slip-resistant floors.",
         "sizes": [
             {
                 "id": "1kg",
                 "label": "1 Kilogram",
-                "price": 1250,
+                "price": 1,
                 "weight": "1kg"
             },
             {
                 "id": "5kg",
                 "label": "5 Kilograms",
-                "price": 5750,
+                "price": 1,
                 "weight": "5kg"
             },
             {
                 "id": "25kg",
                 "label": "25 Kilograms",
-                "price": 26500,
+                "price": 1,
                 "weight": "25kg"
             }
         ],
@@ -368,13 +368,13 @@
             {
                 "id": "500g",
                 "label": "500 Grams",
-                "price": 513,
+                "price": 1,
                 "weight": "500g"
             },
             {
                 "id": "1kg",
                 "label": "1 Kilogram",
-                "price": 1026,
+                "price": 1,
                 "weight": "1kg"
             }
         ],

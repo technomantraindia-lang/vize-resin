@@ -46,8 +46,8 @@ const PIGMENT_CATEGORIES = [
       { id: 'charcoal', name: 'Charcoal', hex: '#1a1a1a', image: '/colors/Charcoal.png' }
     ],
     sizes: [
-      { id: '500g', label: '500 Grams', price: 513.00, weight: '500g' },
-      { id: '1kg', label: '1 Kilogram', price: 1026.00, weight: '1kg' }
+      { id: '500g', label: '500 Grams', price: 1, weight: '500g' },
+      { id: '1kg', label: '1 Kilogram', price: 1, weight: '1kg' }
     ]
   },
   {
@@ -64,8 +64,8 @@ const PIGMENT_CATEGORIES = [
       { id: 'obsidian', name: 'Obsidian', hex: '#1c1c1c', image: '/colors/Obsidian.png' }
     ],
     sizes: [
-      { id: '500g', label: '500 Grams', price: 1568.40, weight: '500g' },
-      { id: '1kg', label: '1 Kilogram', price: 3079.80, weight: '1kg' }
+      { id: '500g', label: '500 Grams', price: 1, weight: '500g' },
+      { id: '1kg', label: '1 Kilogram', price: 1, weight: '1kg' }
     ]
   },
   {
@@ -82,8 +82,8 @@ const PIGMENT_CATEGORIES = [
       { id: 'graphite', name: 'Graphite', hex: '#3d3d3d', image: '/colors/Graphite.png' }
     ],
     sizes: [
-      { id: '500g', label: '500 Grams', price: 769.95, weight: '500g' },
-      { id: '1kg', label: '1 Kilogram', price: 1539.90, weight: '1kg' }
+      { id: '500g', label: '500 Grams', price: 1, weight: '500g' },
+      { id: '1kg', label: '1 Kilogram', price: 1, weight: '1kg' }
     ]
   },
   {
@@ -102,9 +102,9 @@ const PIGMENT_CATEGORIES = [
       { id: 'blue-gray-blend', name: 'Blue Gray Blend', hex: '#34495e', image: '/colors/granules/blue-gray-blend.png', preview: '/colors/granules/blue-gray-blend-preview.jpg', desc: 'Steel gray & arctic blue heavy-duty coating' }
     ],
     sizes: [
-      { id: '1kg', label: '1 Kilogram', price: 1250.00, weight: '1kg' },
-      { id: '5kg', label: '5 Kilograms', price: 5750.00, weight: '5kg' },
-      { id: '25kg', label: '25 Kilograms', price: 26500.00, weight: '25kg' }
+      { id: '1kg', label: '1 Kilogram', price: 1, weight: '1kg' },
+      { id: '5kg', label: '5 Kilograms', price: 1, weight: '5kg' },
+      { id: '25kg', label: '25 Kilograms', price: 1, weight: '25kg' }
     ]
   },
   {
@@ -121,8 +121,8 @@ const PIGMENT_CATEGORIES = [
       { id: 'ral-6005', code: 'RAL 6005', name: 'Moss green', hex: '#2F4538', group: 'Greens' }
     ],
     sizes: [
-      { id: '500g', label: '500 Grams', price: 513.00, weight: '500g' },
-      { id: '1kg', label: '1 Kilogram', price: 1026.00, weight: '1kg' }
+      { id: '500g', label: '500 Grams', price: 1, weight: '500g' },
+      { id: '1kg', label: '1 Kilogram', price: 1, weight: '1kg' }
     ]
   }
 ];
